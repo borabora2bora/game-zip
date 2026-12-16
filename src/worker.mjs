@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { room, act, view } from "../public/games/odd-fish/game.mjs";
+export { TipRoom } from "./tip-room.mjs";
 const TTL = 24 * 60 * 60 * 1000;
 const valid = b => typeof b === "string" && /^\d{4}$/.test(b) && +b.slice(0,2)>=1 && +b.slice(0,2)<=12 && +b.slice(2)>=1 && +b.slice(2)<=new Date(2000,+b.slice(0,2),0).getDate();
 const json = (ws, msg) => { try { ws.send(JSON.stringify(msg)); } catch {} };
@@ -11,6 +12,12 @@ export default { async fetch(request, env) {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("WebSocket required",{status:426});
     if (request.headers.get("Origin") !== url.origin) return new Response("Forbidden",{status:403});
     return env.ODD_ROOMS.get(env.ODD_ROOMS.idFromName(match[1])).fetch(request);
+  }
+  const tip = /^\/api\/tipping-point\/([A-HJ-NP-Z2-9]{7})$/.exec(url.pathname);
+  if(tip){
+    if(request.headers.get("Upgrade")?.toLowerCase()!=="websocket")return new Response("WebSocket required",{status:426});
+    if(request.headers.get("Origin")!==url.origin)return new Response("Forbidden",{status:403});
+    return env.TIP_ROOMS.get(env.TIP_ROOMS.idFromName(tip[1])).fetch(request);
   }
   if (url.pathname.startsWith("/api/")) return new Response("Not found",{status:404});
   return env.ASSETS.fetch(request);

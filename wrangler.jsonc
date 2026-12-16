@@ -11,6 +11,10 @@
       {
         "name": "ODD_ROOMS",
         "class_name": "OddRoom"
+      },
+      {
+        "name": "TIP_ROOMS",
+        "class_name": "TipRoom"
       }
     ]
   },
@@ -19,6 +23,12 @@
       "tag": "odd-room-v1",
       "new_sqlite_classes": [
         "OddRoom"
+      ]
+    },
+    {
+      "tag": "tip-room-v1",
+      "new_sqlite_classes": [
+        "TipRoom"
       ]
     }
   ]
