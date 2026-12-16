@@ -9,7 +9,7 @@ import {
   label,
   val,
   num,
-} from "./game.mjs?cloud=1";
+} from "./game.mjs?cloud=2";
 // Keep the first screen independent of online transport.
 function valid(b) {
   if (!/^\d{4}$/.test(b)) return false;
@@ -39,7 +39,7 @@ const guideCards = [
     "문어",
     "검정",
     1,
-    "카드 공개 후 손에 있는 숫자 카드로 변신해요. 문어가 두 장이면 가위바위보에서 진 쪽이 먼저 변신해요. 변신한 카드의 색을 따라요.",
+    "카드 공개 후 손에 있는 숫자 카드로 변신해요. 문어가 두 장이면 가위바위보에서 진 쪽이 먼저 변신해요. 변신한 카드의 색을 따라요. 숫자 카드가 없으면 공개 후 뒤집힌 문어로 처리되어 무조건 0점이에요.",
   ],
   [
     "wave",
@@ -53,7 +53,7 @@ const guideCards = [
     "고래",
     "검정",
     2,
-    "상어를 빼고 나머지가 모두 1~10이면 고래가 이겨요. 문어는 변신한 숫자로 봐요. 돌멩이(0)가 있으면 고래는 실패하고, 해일이 있으면 해일이 이겨요.",
+    "상어를 빼고 나머지가 모두 1~10이면 고래가 이겨요. 문어는 변신한 숫자로 봐요. 변신하지 못한 문어는 판정에서 제외해요. 돌멩이(0)가 있으면 고래는 실패하고, 해일이 있으면 해일이 이겨요.",
   ],
   [
     "shark",
@@ -78,8 +78,8 @@ ${cards}
 <p>문어 3장, 해일 3장, 상어 3장 중 하나가 나오면 다른 판정보다 먼저 적용해요.</p>
 <p><strong class="accent">3인 게임 · 무효판</strong><br>세 명이 모두 같은 종류를 냈으므로 전원 0점이에요.</p>
 <p><strong class="accent">4~6인 게임 · 나머지만 각 5점</strong><br>그 카드를 낸 세 명은 0점이고, 다른 사람만 5점씩 받아요.</p></section>
-<section><h3>무효판과 해류</h3><p>승자가 없으면 다음 생일이 가장 가까운 사람부터 입장순으로 왼쪽 사람의 손패에서 1장씩 무작위로 뽑아요. 세 번째 판에는 해류가 없어요.</p></section>
-<section><h3>동점과 연장전</h3><p>공동 1위가 나오면 모두 한 라운드를 더 진행하고, 동점자끼리 점수를 비교해요.</p></section>
+<p>6인 게임에서 서로 다른 특수 카드가 3장씩 나오면 전원 0점이며, 세 번째 판이라도 해류가 발생해요.</p><section><h3>무효판과 해류</h3><p>승자가 없으면 다음 생일이 가장 가까운 사람부터 입장순으로 왼쪽 사람의 손패에서 1장씩 무작위로 뽑아요. 일반 무효판은 세 번째 판에 해류가 없어요.</p></section>
+<section><h3>동점과 연장전</h3><p>공동 1위가 나오면 모두 한 라운드를 더 진행하고, 동점자끼리 점수를 비교하며 단독 우승자가 나올 때까지 반복해요.</p></section>
 <a href="rules.pdf" target="_blank">전체 룰카드와 판정 예시 보기 ↗</a></div>`);
   $("dialog").scrollTop = 0;
 };
@@ -276,7 +276,7 @@ ${host ? `<button class="add-bot" data-m="addbot" ${names.length === 6 ? "disabl
       const gain = r?.points[j];
       const note =
         phase !== "play" && v.blocked.includes(j)
-          ? "뒤집힌 문어"
+          ? "뒤집힌 문어 · 패배"
           : v.changes[j]
             ? "문어 변신"
             : "";

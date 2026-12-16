@@ -44,8 +44,8 @@ export function current(hands, start) {
 }
 const group = (a, k) =>
   a.map((c, i) => (c[0] == k ? i : -1)).filter((i) => i >= 0);
-const triple = (a) =>
-  ["o", "s", "t"].map((k) => group(a, k)).find((g) => g.length == 3);
+const triples = (a) => ["o", "s", "t"].map(k => group(a,k)).filter(g => g.length === 3);
+const triple = a => triples(a)[0];
 // 주먹, 가위, 보 순서
 function duel(a, [i, j]) {
   return j == null || (+a[i][1] + 1) % 3 == +a[j][1] ? i : j;
@@ -55,11 +55,13 @@ export function order(a, blocked = []) {
   let g = group(a, "o").filter((i) => !blocked.includes(i));
   return g.length == 2 && duel(a, g) == g[0] ? g.reverse() : g;
 }
-export function judge(a, changes = {}) {
-  let g = triple(a);
+export function judge(a, changes = {}, blocked = []) {
+  const groups = triples(a);
+  if (groups.length >= 2) return {points:a.map(()=>0),why:"특수 카드 3장씩 두 종류 · 무효판",doubleTriple:true};
+  let g = groups[0];
   if (g)
     return {
-      points: a.map((_, i) => (g.includes(i) ? 0 : 5)),
+      points: a.map((_, i) => (g.includes(i) || blocked.includes(i) ? 0 : 5)),
       why: "같은 특수 카드 3장",
     };
   let b = a.map((c, i) => changes[i] || c),
@@ -122,9 +124,7 @@ export function legal(s, i) {
   let h = s.hands?.[i] || [];
   if (s.phase == "change" && s.queue[0] == i) return h.filter(num);
   if (s.phase != "play" || s.plays[i]) return [];
-  return h.some(num) || h.every((c) => c[0] == "o")
-    ? h
-    : h.filter((c) => c[0] != "o");
+  return h;
 }
 const botNames = ["해초", "진주", "파도", "산호", "소라"];
 export function act(s, p, move) {
@@ -139,7 +139,7 @@ export function act(s, p, move) {
     if (v.phase === "change") {
       // Only evaluate visible cards. A face-down shark has no known color.
       const wins = choices.filter(
-        (c) => judge(v.cards, { ...v.changes, [i]: c }).points[i],
+        (c) => judge(v.cards, { ...v.changes, [i]: c }, v.blocked).points[i],
       );
       if (wins.length) choices = wins;
     }
@@ -206,9 +206,9 @@ function step(s, p, move) {
     }
     if (s.phase == "change" && !s.queue.length) {
       s.phase = "result";
-      let r = (s.result = judge(Object.values(s.plays), s.changes));
+      let r = (s.result = judge(Object.values(s.plays), s.changes, s.blocked));
       s.scores = s.scores.map((v, j) => v + r.points[j]);
-      if (!r.points.some(Boolean) && s.turn < 3) {
+      if (!r.points.some(Boolean) && (s.turn < 3 || r.doubleTriple)) {
         r.start = first(s.players);
         current(s.hands, r.start);
       }
@@ -219,10 +219,10 @@ function step(s, p, move) {
 }
 export function view(s, id) {
   let i = s.players.findIndex((p) => p.id == id);
-  let { hands, players, plays, ...rest } = s;
+  let { hands, players, plays, blocked, ...rest } = s;
   return {
     ...rest,
-    blocked: s.phase === "play" ? [] : s.blocked,
+    blocked: ["change","result","end"].includes(s.phase) ? [...(blocked||[])] : [],
     i,
     players: players.map((p) => p.name),
     bots: players.map((p) => !!p.bot),
@@ -253,11 +253,13 @@ export function explain(v, names = v.players) {
   const hand = (c) => ["주먹", "가위", "보"][c[1]];
   const b = a.map((c, i) => changes[i] || c);
   const trio = triple(a);
-  if (trio) {
+  if (r.doubleTriple) {
+    add("특수 카드 3장씩", "서로 다른 특수 카드가 각각 3장 나와 전원 0점입니다. 해류가 발생해요.");
+  } else if (trio) {
     const kind = label(a[trio[0]]);
     add(
       "세 장 동시",
-      `${kind} 카드 3장이 한꺼번에 나와 바로 판정했어요. ${a.length === 3 ? "세 명 모두 같은 종류를 내서 무효예요." : "이 카드를 내지 않은 사람만 각 5점을 받아요."}`,
+      `${kind} 카드 3장이 한꺼번에 나와 바로 판정했어요. ${a.length === 3 ? "세 명 모두 같은 종류를 내서 무효예요." : "이 카드를 내지 않은 사람 중 변신 실패 문어를 제외하고 각 5점을 받아요."}`,
     );
   } else {
     for (const i of blocked)
@@ -281,6 +283,7 @@ export function explain(v, names = v.players) {
     const before = judge(
       a.map((c) => (c.startsWith("s") ? "s" : c)),
       changes,
+      blocked,
     );
     const lead = before.points.findIndex(Boolean);
     const waves = group(a, "t"),
