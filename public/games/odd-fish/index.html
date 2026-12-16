@@ -4,7 +4,7 @@
     name="viewport"
     content="width=device-width,initial-scale=1"
   /><title>ODD FISH · 오드피쉬</title
-  ><link rel="stylesheet" href="style.css?gesture=1" />
+  ><link rel="stylesheet" href="style.css?profile=1" />
   <body>
     <svg
       style="position: absolute; width: 0; height: 0"
@@ -76,13 +76,13 @@
     <header>
       <a href="./"
         ><svg><use href="#fish" /></svg> ODD FISH</a
-      ><button id="rules">☰　게임 방법</button>
+      ><div class="game-header-actions"><a class="portal-home" href="/" aria-label="game.zip 홈으로">⌂ 홈</a><button id="rules">☰　게임 방법</button></div>
     </header>
     <main id="app"></main>
     <dialog>
       <button id="dismiss">닫기 ×</button>
       <article></article>
     </dialog>
-    <script type="module" src="app.mjs?cloud=1"></script>
+    <script type="module" src="app.mjs?profile=1"></script>
   </body>
 </html>
