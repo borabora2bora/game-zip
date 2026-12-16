@@ -4,7 +4,7 @@
     name="viewport"
     content="width=device-width,initial-scale=1"
   /><title>ODD FISH · 오드피쉬</title
-  ><link rel="stylesheet" href="style.css?profile=2" />
+  ><link rel="stylesheet" href="style.css?profile=3" />
   <body>
     <svg
       style="position: absolute; width: 0; height: 0"
@@ -76,13 +76,24 @@
     <header>
       <a href="./"
         ><svg><use href="#fish" /></svg> ODD FISH</a
-      ><div class="game-header-actions"><a class="portal-home" href="/" aria-label="game.zip 홈으로">⌂ 홈</a><button id="rules">☰　게임 방법</button></div>
+      ><div class="game-header-actions"><a class="portal-home" href="/" aria-label="game.zip 홈으로">⌂ 게임집</a><button id="rules">☰　게임 방법</button></div>
     </header>
     <main id="app"></main>
     <dialog>
       <button id="dismiss">닫기 ×</button>
       <article></article>
     </dialog>
-    <script type="module" src="app.mjs?profile=2"></script>
+    <dialog id="birth-dialog" aria-labelledby="birth-title">
+      <form id="birth-form">
+        <h2 id="birth-title">생일을 입력해 주세요</h2>
+        <p>해류 순서를 결정하기 위해 월일만 사용해요.</p>
+        <label for="birth-value">생일 (월일 4자리)</label>
+        <input id="birth-value" inputmode="numeric" maxlength="4" placeholder="예: 0315" autocomplete="off" required>
+        <p id="birth-error" role="alert"></p>
+        <button class="primary" type="submit">저장하고 시작하기</button>
+        <a class="home-return" href="/">⌂ 게임집 메인으로</a>
+      </form>
+    </dialog>
+    <script type="module" src="app.mjs?profile=3"></script>
   </body>
 </html>

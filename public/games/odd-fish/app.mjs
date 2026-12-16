@@ -106,19 +106,32 @@ function card(c) {
 function goToProfile() {
   location.replace("/?next="+encodeURIComponent(location.pathname+location.search));
 }
+function savedBirth() {
+  const b=localStorage.getItem("odd-birth")||"";
+  return valid(b)?b:null;
+}
+function requestBirth() {
+  if(savedBirth())return;
+  const d=$("#birth-dialog");
+  if(!d.open)d.showModal();
+  $("#birth-value").focus();
+}
+$("#birth-dialog").addEventListener("cancel",e=>e.preventDefault());
+$("#birth-form").onsubmit=e=>{
+  e.preventDefault();
+  const b=$("#birth-value").value.trim();
+  if(!valid(b)){$("#birth-error").textContent="올바른 생일 월일 4자리를 입력해 주세요.";return;}
+  try{localStorage.setItem("odd-birth",b);}catch{$("#birth-error").textContent="저장할 수 없어요. 브라우저 저장 설정을 확인해 주세요.";return;}
+  $("#birth-dialog").close();
+};
 function home() {
   app.innerHTML = `<div class="home"><section class="hero"><h1>ODD <span>FISH</span></h1><p>무리에 섞이면 삼켜진다. 홀로 헤엄쳐라!</p>
 <div class="fan">${card("c7") + card("o0") + card("d9")}</div><div class="meta">3–6명　·　약 20분　·　5라운드</div></section>
 <form class="panel"><h2>게임 시작</h2><nav><button type="button" id="create">방 만들기</button><button type="button" id="join">방 참가</button></nav>
-<div class="player-profile"><span>플레이어</span><strong id="player-name"></strong></div>
-<label>생일 <small>· 해류 순서 결정</small><input id="birth" inputmode="numeric" maxlength="4" placeholder="월일 4자리 (예시 0315)" required></label>
 <label id="invite">방 코드<input id="code" maxlength="7" placeholder="7자리 코드" value="${code}"></label>
-<button class="primary" id="go"></button><button id="practice" type="button">혼자 연습하기</button></form></div>`;
+<button class="primary" id="go"></button><button id="practice" type="button">혼자 연습하기</button><a class="home-return" href="/">⌂ 게임집 메인으로</a></form></div>`;
   const common = getProfile();
   if (!common) return goToProfile();
-  $("#player-name").textContent = common.nickname;
-  const savedBirth = localStorage.getItem("odd-birth");
-  if (valid(savedBirth || "")) $("#birth").value = savedBirth;
   function selectedNickname() {
     const p = getProfile();
     if (!p) { goToProfile(); return null; }
@@ -148,23 +161,23 @@ function home() {
   $("#practice").onclick = () => {
     const name = selectedNickname();
     if (!name) return;
-    const birth = valid($("#birth").value) ? $("#birth").value : "0101";
-    if (valid($("#birth").value)) localStorage.setItem("odd-birth", birth);
+    const birth = savedBirth();
+    if (!birth) return requestBirth();
     practice({id:"me",name,birth});
   };
-  $("form").onsubmit = (e) => {
+  $("main form").onsubmit = (e) => {
     e.preventDefault();
-    const birth = $("#birth").value;
-    if (!valid(birth)) return modal("실제 생일 월일 4자리를 입력하세요.");
+    const birth = savedBirth();
+    if (!birth) return requestBirth();
     const name = selectedNickname();
     if (!name) return;
     const profile = {name,birth};
-    localStorage.setItem("odd-birth",birth);
     code = joining ? $("#code").value.trim().toUpperCase() : "";
     if (joining && !/^[A-Z2-9]{7}$/.test(code))
       return modal("방 코드를 확인해 주세요.");
     online(profile);
   };
+  requestBirth();
 }
 function fail(e) {
   modal(
