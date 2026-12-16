@@ -53,3 +53,21 @@ body:has(.zip-landing) main{max-width:540px;padding:0 12px 32px}
 body:has(.zip-landing) dialog{color:#fff3df}
 body:has(.zip-landing) #birth-dialog .home-return{color:#83efcd}
 @media(max-width:370px){.zip-player{width:85%}.zip-actions{width:92%}.zip-tagline{font-size:12px}}
+
+/* Compact single-screen lobby, based on available mobile viewport height. */
+body:has(.zip-landing) header{min-height:44px;padding:5px 12px;gap:8px}
+body:has(.zip-landing) header #rules{display:block;min-height:36px;padding:6px 10px;border-radius:6px;font-size:13px}
+body:has(.zip-landing) header a{min-height:36px}
+body:has(.zip-landing) main{padding:0 12px 10px}
+.zip-landing{max-width:460px}
+.zip-hero h1{width:78%;max-width:280px;margin:4px auto 7px}
+.zip-title-art{height:clamp(55px,12svh,102px);width:100%;max-height:none}
+.zip-tagline{margin:4px auto 3px;padding:6px 4px;font-size:clamp(11px,3.1vw,14px);line-height:1.25}
+.zip-art{width:100%;margin:0;aspect-ratio:auto;height:clamp(85px,25svh,200px);mask-image:linear-gradient(to bottom,transparent 0%,#000 8%,#000 93%,transparent 100%)}
+.zip-art img{object-fit:contain}
+.zip-meta{margin:3px auto 10px;padding:6px 4px;font-size:12px;line-height:1.3}
+.zip-actions{width:90%;gap:8px}
+.zip-actions button,.zip-actions .zip-back{min-height:44px;padding:8px 9px;font-size:clamp(15px,4vw,19px);box-shadow:0 3px 0 var(--zip-dark),inset 0 2px 0 #ffffff80,inset 0 -3px 0 #0002}
+.zip-actions .zip-back{min-height:32px;font-size:12px;border:0;background:transparent;box-shadow:none;padding:5px}
+@media(max-height:650px){.zip-title-art{height:60px}.zip-art{height:clamp(75px,21svh,130px)}.zip-meta{margin-bottom:8px}.zip-actions{gap:7px}}
+@media(max-height:490px){.zip-title-art{height:48px}.zip-art{height:65px}.zip-tagline{padding:4px}.zip-meta{padding:4px}}

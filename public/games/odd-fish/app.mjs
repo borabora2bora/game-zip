@@ -1,4 +1,4 @@
-import {landing} from "/shared/landing.mjs?v=3";
+import {landing} from "/shared/landing.mjs?v=4";
 import { getProfile, validNickname } from "/shared/profile.mjs?v=1";
 import {
   explain,
@@ -136,7 +136,6 @@ function home() {
   }
   let last=localStorage.getItem("odd-room");
   if(!code&&/^[A-Z2-9]{7}$/.test(last))$(".zip-actions").insertAdjacentHTML("beforeend",'<a class="zip-back" href="?room='+last+'">최근 방 다시 열기 · '+last+'</a>');
-  $("#landing-rules").onclick=()=>$("#rules").click();
   $("#join").onclick=()=>{$("#invite").hidden=!$("#invite").hidden;if(!$("#invite").hidden)$("#code").focus();};
   function launch(joining){
     const birth=savedBirth();if(!birth)return requestBirth();

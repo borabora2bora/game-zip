@@ -1,4 +1,4 @@
-import {landing} from "/shared/landing.mjs?v=3";
+import {landing} from "/shared/landing.mjs?v=4";
 import {getProfile} from "/shared/profile.mjs?v=1";
 const $=s=>document.querySelector(s),root=$("#app");
 $("#rules").onclick=()=>$("#guide").showModal();$("#close").onclick=()=>$("#guide").close();
@@ -12,7 +12,7 @@ function home(message=""){root.innerHTML=landing({title:"TIPPING",accent:"POINT"
 $("#create").onclick=()=>connect(randomCode(),true);
 $("#join").onclick=()=>{$("#invite").hidden=!$("#invite").hidden;if(!$("#invite").hidden)$("#code").focus();};
 $(".zip-actions").onsubmit=e=>{e.preventDefault();const c=$("#code").value.trim().toUpperCase();if(!/^[A-HJ-NP-Z2-9]{7}$/.test(c)){$(".zip-error").textContent="방 코드를 확인해 주세요.";return;}connect(c,false);};
-$("#practice").onclick=()=>connect(randomCode(),true,true);$("#landing-rules").onclick=()=>$("#rules").click();}
+$("#practice").onclick=()=>connect(randomCode(),true,true);}
 let solo=false,soloStarted=false;
 function connect(c,make,practice=false){code=c;creating=make;solo=practice;soloStarted=false;stopped=false;retry=0;const key="tip-token-"+code;token=localStorage.getItem(key);if(!token||!/^[a-f0-9]{64}$/.test(token)){token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");localStorage.setItem(key,token);}root.innerHTML="<p>게임 서버 연결 중…</p>";open();}
 function open(){if(stopped)return;const socket=ws=new WebSocket((location.protocol==="https:"?"wss:":"ws:")+"//"+location.host+"/api/tipping-point/"+code);const timeout=setTimeout(()=>socket.close(),10000);socket.onopen=()=>socket.send(JSON.stringify({type:"hello",token,name:profile.nickname,create:creating}));socket.onmessage=e=>{if(socket!==ws)return;let m;try{m=JSON.parse(e.data);}catch{return;}if(m.type==="error"||m.type==="closed"){stopped=true;clearTimeout(timeout);socket.close();home(m.message||"방이 종료되었어요.");return;}if(m.type!=="view")return;clearTimeout(timeout);creating=false;retry=0;history.replaceState(null,"","?room="+code);v=m.view;render();if(solo&&!soloStarted&&v.phase==="LOBBY"){if(v.players.length<8)send("bots");else if(!v.players.find(p=>p.id===v.me.id).ready)send("ready");else{soloStarted=true;send("start");}}};socket.onclose=e=>{clearTimeout(timeout);if(stopped||socket!==ws)return;if(e.code===4001||++retry>5){stopped=true;home("연결이 종료되었어요. 다시 접속해 주세요.");return;}const status=$("#connection");if(status)status.textContent="재연결 중…";reconnectTimer=setTimeout(open,Math.min(4000,500*2**(retry-1)));};}
