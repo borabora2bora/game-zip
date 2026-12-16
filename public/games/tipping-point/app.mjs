@@ -1,4 +1,4 @@
-import {landing} from "/shared/landing.mjs?v=1";
+import {landing} from "/shared/landing.mjs?v=2";
 import {getProfile} from "/shared/profile.mjs?v=1";
 const $=s=>document.querySelector(s),root=$("#app");
 $("#rules").onclick=()=>$("#guide").showModal();$("#close").onclick=()=>$("#guide").close();
