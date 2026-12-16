@@ -16,3 +16,67 @@
 .placement-result{border:2px solid #81718d;animation:result-in .25s ease-out}.placement-result.safe{border-color:#6dc99b}.placement-result.hit{border-color:#e77871;background:#4a293b}.placement-result p{margin:0;font-weight:750}.newly-placed{animation:cube-drop .5s ease-out;outline:2px solid #f5d37b}@keyframes cube-drop{from{transform:translateY(-18px);opacity:.35}to{transform:translateY(0);opacity:1}}@keyframes result-in{from{opacity:.3;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.newly-placed,.placement-result{animation:none}}
 
 .board.collected{animation:collect-flash .55s ease-in-out 3}@keyframes collect-flash{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px);background:#63384a}75%{transform:translateX(3px);background:#63384a}}#history-list{max-height:65svh;overflow:auto}#history-list li{line-height:1.65;padding:9px 0}.rank-details{font-size:13px;color:#c4b5ce;margin-top:-9px}#history-close{float:right}@media(prefers-reduced-motion:reduce){.board.collected{animation:none}}
+
+/* v0.6 in-game pixel theme; shared landing remains untouched. */
+body:not(:has(.zip-landing)){--ink:#392052;--cream:#fff0dc;--purple:#7945a8;--light:#e8cff5;background:linear-gradient(180deg,#a77bd1,#d0a8e9);color:var(--ink)}
+body:not(:has(.zip-landing)) header{padding:8px 12px;gap:8px}
+body:not(:has(.zip-landing)) header a,body:not(:has(.zip-landing)) header button{background:#59357f;color:#fff0dc;border:2px solid #392052;border-radius:6px;padding:6px 10px;min-height:36px;font-size:13px;box-shadow:0 2px 0 #392052}
+main.tip-game,main.tip-lobby{padding:6px 12px 20px;max-width:620px}
+.tip-game h2,.tip-lobby h2{font-size:16px;margin:0 0 8px;font-weight:900}
+.tip-game p,.tip-lobby p{margin:6px 0;line-height:1.45}
+.tip-game small,.tip-lobby small{color:#62497c;font-weight:650}
+.tip-game .panel,.tip-lobby .panel{background:#eedbf8;border:2px solid #5b387f;border-radius:7px;padding:11px;margin:10px 0;box-shadow:0 3px 0 #78529b}
+.tip-game button,.tip-lobby button{background:#e0b9f4;color:#392052;border:2px solid #392052;border-radius:5px;min-height:44px;font-weight:850;padding:8px;box-shadow:0 3px 0 #392052,inset 0 2px 0 #ffffff70}
+.tip-game button.primary,.tip-lobby button.primary{background:#8040ae;color:#fff0dc;border-color:#392052}
+.tip-game button:active:not(:disabled),.tip-lobby button:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 #392052}
+.tip-game button:disabled,.tip-lobby button:disabled{opacity:.42;box-shadow:none}
+.tip-game .meta,.tip-lobby .meta{color:#392052}
+.game-top{margin-bottom:8px}
+.game-top .meta{background:#59357f;color:#fff0dc;border:2px solid #392052;padding:8px 10px;border-radius:5px;font-size:13px}
+#clock{color:#ffdfa0;font-variant-numeric:tabular-nums}
+.turn-track{display:grid;grid-template-columns:repeat(14,1fr);gap:3px;margin:6px 0}
+.turn-track i{height:5px;background:#e4c9f3;border:1px solid #8054a5}
+.turn-track i.filled{background:#59357f}
+.game-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.game-heading h2{margin:0}
+.tip-game #history-open{min-height:36px;font-size:12px;padding:5px 10px}
+.tip-game .boards{gap:6px}
+.tip-game .board{background:linear-gradient(#f0dcf8,#e3c4f1);border:2px solid #5b387f;border-bottom-width:2px!important;border-radius:6px;box-shadow:0 3px 0 #78529b;padding:7px 4px;color:#392052;min-height:0}
+.tip-game .board b{font-size:13px;background:var(--ped-dark);color:white;padding:4px 2px;border-radius:3px}
+.tip-game .platform-stage{min-height:clamp(86px,16svh,135px);padding:6px 3px 3px}
+.tip-game .pedestal{filter:drop-shadow(0 2px 0 #392052)}
+.tip-game .pedestal-body{border:2px solid var(--ped-dark)}
+.tip-game .cube{background:#fff0dc;color:#392052;border:2px solid #392052;border-right:4px solid #ad859a;border-bottom:4px solid #ad859a;border-radius:2px;font-size:13px;font-weight:950}
+.tip-game .board small{color:#392052;font-size:11px;margin-top:4px}
+.score-strip{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0;padding:7px 10px;background:#fff0dc;border:2px solid #5b387f;border-radius:5px;box-shadow:0 3px 0 #78529b;font-size:13px;font-weight:800}
+.score-strip small{display:block;font-size:11px}
+.score-strip .score{font-size:25px;color:#8040ae;margin-left:3px}
+.tip-game .control-panel{padding:10px}
+.tip-game .cards{gap:5px}
+.tip-game .cards button{background:#fff0dc;font-size:clamp(18px,5vw,25px);aspect-ratio:4/5;min-height:44px;max-height:60px;padding:4px 0;border-radius:3px}
+.tip-game .cards button.active{background:#f9d578;outline:2px solid #8040ae;outline-offset:1px}
+.tip-game .chip-title{margin:12px 0 6px}
+.tip-game .chips button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:#fff0dc;font-size:11px;padding:5px 1px;min-height:65px}
+.chip-disc{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;border:3px solid var(--chip-ink);outline:1px solid #392052;background:var(--chip-fill);color:#634415;font-size:16px;box-shadow:inset 0 0 0 3px #ffffff70,0 2px 0 var(--chip-ink)}
+.chips .red{--chip-fill:#ef827e;--chip-ink:#a3444d}.chips .green{--chip-fill:#75cda0;--chip-ink:#37876a}.chips .blue{--chip-fill:#79b5ef;--chip-ink:#3a70ab}.chips .gold{--chip-fill:#f5d37b;--chip-ink:#ac7932}
+.tip-game .chips button.active{background:#e3c1f7;outline:2px solid #8040ae}
+.tip-game input,.tip-game select,.tip-lobby input{background:#fff0dc;color:#392052;border:2px solid #78529b;border-radius:5px}
+.tip-game .players,.tip-lobby .players{gap:5px;margin-top:6px}
+.tip-game .seat,.tip-lobby .seat{background:#d9b6ee;color:#392052;border:1px solid #a67ac9;padding:6px;font-size:12px;border-radius:4px}
+.seat-num{display:inline-grid;place-items:center;background:#59357f;color:#fff0dc;min-width:18px;height:18px;border-radius:3px;font-size:11px}
+.tip-game .seat.current{outline:2px solid #8040ae;background:#fff0dc;opacity:1}
+.tip-game .seat.done{opacity:.65}
+.tip-game .placement-result.safe{background:#e5f6e8;border-color:#37876a;color:#205c47}
+.tip-game .placement-result.hit{background:#fbe0df;border-color:#a94c50;color:#8d273a}
+.tip-game .danger{color:#a42c46}
+.tip-game .rank-details{color:#62497c}
+.tip-game .final-panel{background:#fff0dc}
+.tip-lobby .lobby-title{color:#fff0dc;font-weight:1000;text-shadow:2px 3px 0 #392052,-1px -1px 0 #392052;text-align:center;font-size:clamp(32px,8vw,50px)}
+.tip-lobby .lobby-title span{color:#d7b0f0}
+body:not(:has(.zip-landing)) dialog{background:#eedbf8;color:#392052;border:3px solid #59357f;border-radius:7px;box-shadow:0 5px 0 #392052}
+body:not(:has(.zip-landing)) dialog button{background:#d7b0f0;color:#392052;border:2px solid #59357f;border-radius:5px}
+body:not(:has(.zip-landing)) dialog button.primary{background:#8040ae;color:#fff0dc}
+body:not(:has(.zip-landing)) dialog input,body:not(:has(.zip-landing)) dialog select{background:#fff0dc;color:#392052;border:2px solid #59357f}
+#history-dialog .danger{color:#a42c46}#history-dialog .log li{border-bottom:1px solid #b28cce}
+.tip-game .status:empty,.tip-lobby .status:empty{display:none}
+@media(max-width:370px){main.tip-game{padding-inline:8px}.tip-game .platform-stage .cube{width:19px;height:19px;font-size:11px}.tip-game .chips button{font-size:10px}}
