@@ -1,6 +1,6 @@
 export const IDS=["SMALL","MEDIUM","LARGE"];
 export const COLORS={red:"SMALL",green:"MEDIUM",blue:"LARGE"};
-export const CONFIG={ranges:[[8,12],[14,20],[22,30]],select:20000,place:5000,predict:30000,reveal:1500,step:500,collect:1000,result:5000};
+export const CONFIG={ranges:[[8,12],[14,20],[22,30]],select:20000,place:5000,predict:30000,reveal:3000,step:2200,collect:3500,result:8000};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 const random=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
@@ -16,15 +16,15 @@ function submit(s,p,m){if(s.choices[p.id]||!p.cards.includes(m.value)||!Object.h
 function autoSelect(s,p){const chip=pick(Object.keys(p.chips).filter(k=>p.chips[k]>0));submit(s,p,{value:pick(p.cards),chip,target:pick(IDS)});}
 function reveal(s,now){const seats=s.seat.filter(id=>find(s,id).status==="ACTIVE");const k=s.offset%seats.length;const rotated=seats.slice(k).concat(seats.slice(0,k));s.order=Object.values(s.choices).sort((a,b)=>Number(b.chip==="gold")-Number(a.chip==="gold")||b.value-a.value||rotated.indexOf(a.id)-rotated.indexOf(b.id)).map(c=>c.id);s.cursor=0;phase(s,"REVEALING",CONFIG.reveal,now);}
 function place(s,id){const p=find(s,id),c=s.choices[id],b=s.platforms.find(x=>x.id===c.target);const load=b.cubes.reduce((a,v)=>a+v,0);const hit=load+c.value>=b.threshold;const count=hit?b.cubes.length:0;if(hit){p.penalty+=count;p.collectionCount++;b.cubes=[c.value];}else b.cubes.push(c.value);s.placed.push(id);s.events.push({id,target:c.target,value:c.value,hit,count,load:b.cubes.reduce((a,v)=>a+v,0)});return hit;}
-function nextPlacement(s,now){if(s.cursor<s.order.length){phase(s,"PLACING",find(s,s.order[s.cursor]).bot?600:CONFIG.place,now);return;}if(s.passes.length){phase(s,"PASS_RESOLVING",CONFIG.step,now);return;}phase(s,"TURN_END",CONFIG.step,now);}
-function action(s,id,pass,now){if(pass)s.passes.push(id);else{const hit=place(s,id);s.cursor++;phase(s,"PLACED",hit?CONFIG.collect:CONFIG.step,now);return;}s.cursor++;nextPlacement(s,now);}
+function nextPlacement(s,now){if(s.cursor<s.order.length){phase(s,"PLACING",find(s,s.order[s.cursor]).bot?1200:CONFIG.place,now);return;}if(s.passes.length){phase(s,"PASS_RESOLVING",CONFIG.step,now);return;}phase(s,"TURN_END",CONFIG.step,now);}
+function action(s,id,pass,now){if(pass){s.passes.push(id);s.cursor++;phase(s,"PASSED",1500,now);return;}else{const hit=place(s,id);s.cursor++;phase(s,"PLACED",hit?CONFIG.collect:CONFIG.step,now);return;}s.cursor++;nextPlacement(s,now);}
 function finishPrediction(s,now){for(const p of active(s)){const n=p.guess?s.platforms.filter((b,i)=>p.guess[i]===b.threshold).length:0;p.penalty-=n;p.result={correct:n,reduction:n,penalty:p.penalty};}phase(s,"ROUND_END",CONFIG.result,now);}
 function rank(s,now){const ordered=shuffle(active(s)).sort((a,b)=>a.penalty-b.penalty||a.collectionCount-b.collectionCount);const results=ordered.map((p,i)=>({id:p.id,rank:i+1,penalty:p.penalty,collections:p.collectionCount,status:i===0?"WINNER":"FINISHED"}));for(const r of results)find(s,r.id).status=r.status;s.rankings.push(results);phase(s,"GAME_END",86400000,now);}
 export function advance(s,now){if(s.phase==="LOBBY"||s.phase==="GAME_END")return false;let changed=false;
 if(s.phase==="SELECTING"){for(const p of active(s))if(p.bot&&!s.choices[p.id]){autoSelect(s,p);changed=true;}if(now>=s.deadline)for(const p of active(s))if(!s.choices[p.id]){autoSelect(s,p);changed=true;}if(active(s).every(p=>s.choices[p.id])){reveal(s,now);return true;}return changed;}
 if(s.phase==="PREDICTION"){for(const p of active(s))if(p.bot&&!p.guess){p.guess=CONFIG.ranges.map(([a,b])=>random(a,b));changed=true;}if(now>=s.deadline||active(s).every(p=>p.guess)){finishPrediction(s,now);return true;}return changed;}
 if(now<s.deadline)return false;
-switch(s.phase){case "REVEALING":case "PLACED":nextPlacement(s,now);break;
+switch(s.phase){case "REVEALING":case "PASSED":case "PLACED":nextPlacement(s,now);break;
 case "PLACING":action(s,s.order[s.cursor],false,now);break;
 case "PASS_RESOLVING":{const id=s.passes.pop(),hit=place(s,id);phase(s,"PASS_STEP",hit?CONFIG.collect:CONFIG.step,now);break;}
 case "PASS_STEP":nextPlacement(s,now);break;

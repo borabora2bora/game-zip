@@ -12,3 +12,5 @@
 .pedestal-body{position:absolute;top:8px;bottom:0;left:0;right:0;background:linear-gradient(90deg,var(--ped-color) 0 78%,var(--ped-dark) 78%);border-bottom:3px solid var(--ped-dark);border-radius:0 0 3px 3px}
 .board small{margin-top:7px;color:#e1d6e9;font-size:11px;white-space:normal}
 @media(min-width:600px){.platform-stage{min-height:195px;padding-inline:15px}.board{--ped-height:28px}.board.green{--ped-height:43px}.board.blue{--ped-height:58px}}
+
+.placement-result{border:2px solid #81718d;animation:result-in .25s ease-out}.placement-result.safe{border-color:#6dc99b}.placement-result.hit{border-color:#e77871;background:#4a293b}.placement-result p{margin:0;font-weight:750}.newly-placed{animation:cube-drop .5s ease-out;outline:2px solid #f5d37b}@keyframes cube-drop{from{transform:translateY(-18px);opacity:.35}to{transform:translateY(0);opacity:1}}@keyframes result-in{from{opacity:.3;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.newly-placed,.placement-result{animation:none}}
