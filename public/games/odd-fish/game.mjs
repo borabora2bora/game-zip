@@ -129,7 +129,7 @@ export function legal(s, i) {
 const botNames = ["해초", "진주", "파도", "산호", "소라"];
 export function act(s, p, move) {
   if (!step(s, p, move)) return false;
-  // Finish all pending bot actions before publishing one snapshot to Firebase.
+  // Finish all pending bot actions before publishing one snapshot to clients.
   for (;;) {
     const i = s.players.findIndex((q, j) => q.bot && legal(s, j).length);
     if (i < 0) return true;

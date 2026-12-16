@@ -1,5 +1,25 @@
 {
   "name": "game-zip",
   "compatibility_date": "2026-12-17",
-  "assets": { "directory": "./public" }
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "main": "src/worker.mjs",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ODD_ROOMS",
+        "class_name": "OddRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "odd-room-v1",
+      "new_sqlite_classes": [
+        "OddRoom"
+      ]
+    }
+  ]
 }

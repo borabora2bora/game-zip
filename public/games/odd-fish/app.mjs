@@ -7,8 +7,8 @@ import {
   label,
   val,
   num,
-} from "./game.mjs?recap=2";
-// Keep the first screen independent of online transport and Firebase.
+} from "./game.mjs?cloud=1";
+// Keep the first screen independent of online transport.
 function valid(b) {
   if (!/^\d{4}$/.test(b)) return false;
   const m = +b.slice(0, 2), d = +b.slice(2);
@@ -150,15 +150,15 @@ function home() {
 }
 function fail(e) {
   modal(
-    `<h2>연결 확인</h2><p id="error"></p><a href="./">처음으로</a> · <a href="setup.html" target="_blank">설정 안내</a>`,
+    `<h2>연결 확인</h2><p id="error"></p><a href="./">처음으로</a> · <a href="setup.html" target="_blank">연결 도움말</a>`,
   );
   $("#error").textContent = e.message;
 }
 async function online(p) {
   app.innerHTML =
-    '<p class="center">방장과 연결 중… <a href="./">돌아가기</a></p>';
+    '<p class="center">게임 서버 연결 중… <a href="./">돌아가기</a></p>';
   try {
-    const { connect } = await import("./net.mjs?recap=1");
+    const { connect } = await import("./net.mjs?cloud=1");
     session = await connect(
       code,
       p,
@@ -166,6 +166,7 @@ async function online(p) {
         code = c;
         history.replaceState(null, "", "?room=" + c);
         sessionStorage.setItem("odd-" + c, JSON.stringify(p));
+        localStorage.setItem("odd-profile-" + c, JSON.stringify(p));
         localStorage.setItem("odd-room", c);
         render(v);
       },
@@ -211,7 +212,7 @@ function render(v, solo = false, revealed = false) {
   let names = players.map(
     (name, j) =>
       (v.bots?.[j] ? "🤖 " : "") +
-      name.replaceAll("&", "&amp;").replaceAll("<", "&lt;") +
+      name.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;") +
       (j == i ? " (나)" : ""),
   );
   let bar = `<div class="bar"><b>${solo ? "연습 모드" : code}　${v.round ? "R " + v.round + (v.round > 5 ? " 연장" : " / 5") + "　·　" + v.turn + " / 3판" : ""}</b><button id="exit">${host && !solo ? "방 종료" : "나가기"}</button></div>`;
@@ -224,7 +225,7 @@ function render(v, solo = false, revealed = false) {
       bar +
       `<section class="panel center"><small>초대 코드</small><h2 class="code">${code}</h2><button id="copy">초대 링크 복사</button><h3>참가자 ${names.length} / 6</h3>${names.map((n, j) => `<div class="lobby-seat"><span>${n}</span>${!j ? "<small>방장</small>" : v.bots?.[j] && host ? `<button data-m="drop${j}" aria-label="${n} 봇 빼기">빼기</button>` : ""}</div>`).join("")}
 ${host ? `<button class="add-bot" data-m="addbot" ${names.length === 6 ? "disabled" : ""}>＋ 자동플레이 봇 추가</button><small style="display:block">봇을 포함해 3~6명으로 시작할 수 있어요.</small>` : ""}
-<p>방장은 게임이 끝날 때까지 이 창을 열어 두세요.</p>${names.length >= 3 ? action("start", "게임 시작") : "3명 이상 모이면 시작할 수 있어요."}</section>`;
+<p>연결이 끊겨도 같은 브라우저에서 다시 참가할 수 있어요.</p>${names.length >= 3 ? action("start", "게임 시작") : "3명 이상 모이면 시작할 수 있어요."}</section>`;
     $("#copy").onclick = async () => {
       try {
         await navigator.clipboard.writeText(location.href);
@@ -308,6 +309,6 @@ ${host ? `<button class="add-bot" data-m="addbot" ${names.length === 6 ? "disabl
     .querySelectorAll("[data-m]")
     .forEach((b) => (b.onclick = () => session.send(b.dataset.m)));
 }
-let saved = code && sessionStorage.getItem("odd-" + code);
+let saved = code && (sessionStorage.getItem("odd-" + code) || localStorage.getItem("odd-profile-" + code));
 if (saved) online(JSON.parse(saved));
 else home();
