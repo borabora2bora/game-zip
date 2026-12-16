@@ -1,4 +1,4 @@
-import {landing} from "/shared/landing.mjs?v=2";
+import {landing} from "/shared/landing.mjs?v=3";
 import {getProfile} from "/shared/profile.mjs?v=1";
 const $=s=>document.querySelector(s),root=$("#app");
 $("#rules").onclick=()=>$("#guide").showModal();$("#close").onclick=()=>$("#guide").close();
@@ -8,7 +8,7 @@ const ids=["SMALL","MEDIUM","LARGE"],labels={SMALL:"소형",MEDIUM:"중형",LARG
 let code=new URLSearchParams(location.search).get("room")?.toUpperCase()||"",ws,v,token,creating=false,stopped=false,retry=0,selected=null,chip=null,target="SMALL",draft=["","",""],stage="",reconnectTimer;
 if(!/^[A-HJ-NP-Z2-9]{7}$/.test(code))code="";
 const randomCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(7)),b=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b%32]).join("");
-function home(message=""){root.innerHTML=landing({title:"TIPPING",accent:"POINT",description:"숨겨진 임계점을 추리하고 1등에 도전하세요.",meta:"8인 전략 게임 · 2라운드 · 14턴",art:'<img src="/shared/tip-cover.svg" alt="무너지는 픽셀 숫자 큐브">',code,message});
+function home(message=""){root.innerHTML=landing({title:"TIPPING",accent:"POINT",description:"숨겨진 임계점을 추리하고 1등을 노려보세요",meta:"8인 전략 게임 · 2라운드 · 14턴",art:'<img src="/shared/tip-cover.svg" alt="무너지는 픽셀 숫자 큐브">',code,message});
 $("#create").onclick=()=>connect(randomCode(),true);
 $("#join").onclick=()=>{$("#invite").hidden=!$("#invite").hidden;if(!$("#invite").hidden)$("#code").focus();};
 $(".zip-actions").onsubmit=e=>{e.preventDefault();const c=$("#code").value.trim().toUpperCase();if(!/^[A-HJ-NP-Z2-9]{7}$/.test(c)){$(".zip-error").textContent="방 코드를 확인해 주세요.";return;}connect(c,false);};

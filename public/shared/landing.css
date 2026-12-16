@@ -25,3 +25,31 @@ body:has(.zip-landing) main{width:100%;max-width:600px;padding:0 16px 28px;margi
 .zip-invite input{background:var(--zip-cream);color:var(--zip-dark);border:2px solid var(--zip-dark);font-weight:800;width:100%;margin:8px 0;text-transform:uppercase}
 .zip-error{margin:0;color:#8b1838;font-weight:800}
 @media(min-width:800px){.zip-landing{max-width:460px}}
+
+/* Reference-matched pixel lobby, shared by both games. */
+body:has(.zip-landing){--zip-bg:#a474d0;--zip-dark:#392052;--zip-mid:#8040ae;--zip-light:#d7b0f0;--zip-cream:#fff0dc;--zip-shadow:#66408a;--zip-edge:#a36bd1;background:linear-gradient(180deg,#a474d0 0%,#c49be6 53%,#b689dd 54%,#d1a9e9 100%);min-height:100svh}
+body.zip-odd:has(.zip-landing){--zip-bg:#49a9e0;--zip-dark:#123b71;--zip-mid:#21649f;--zip-light:#a6dcf4;--zip-cream:#fff3d9;--zip-shadow:#246095;--zip-edge:#58b5e4;background:linear-gradient(180deg,#3298d8,#83cbef 53%,#56b0e5 54%,#a6dcf4)}
+body:has(.zip-landing) header{min-height:45px;padding:8px 12px 0}
+body:has(.zip-landing) header #rules{display:none}
+body:has(.zip-landing) header a{font-size:15px;background:var(--zip-shadow);border:2px solid var(--zip-dark);box-shadow:inset 0 2px 0 #ffffff50,0 2px 0 var(--zip-dark);border-radius:4px;min-height:34px;padding:5px 10px}
+body:has(.zip-landing) main{max-width:540px;padding:0 12px 32px}
+.zip-landing{max-width:480px}
+.zip-hero h1{margin:8px auto 6px;line-height:1;max-width:78%;text-shadow:none}
+.zip-title-art{display:block;width:100%;height:auto;max-height:126px;overflow:visible;filter:drop-shadow(0 4px 0 var(--zip-dark))}
+.zip-tagline{position:relative;margin:12px auto 4px;padding:8px 4px;font-size:clamp(12px,3.3vw,16px);max-width:92%;border:3px solid var(--zip-shadow);border-radius:4px;box-shadow:0 3px 0 var(--zip-dark),inset 0 2px 0 #fff9;clip-path:polygon(3% 0,97% 0,97% 8%,99% 8%,99% 20%,100% 20%,100% 80%,99% 80%,99% 92%,97% 92%,97% 100%,3% 100%,3% 92%,1% 92%,1% 80%,0 80%,0 20%,1% 20%,1% 8%,3% 8%)}
+.zip-art{width:calc(100% + 24px);margin:0 -12px;aspect-ratio:16/8.7;border:0;border-radius:0;overflow:hidden;position:relative;mask-image:linear-gradient(to bottom,transparent 0%,#000 12%,#000 89%,transparent 100%)}
+.zip-art img{object-fit:cover}
+.zip-meta{max-width:88%;margin:5px auto 14px;padding:9px 4px;background:var(--zip-shadow);border-radius:4px;font-size:clamp(12px,3.3vw,15px);word-spacing:0;clip-path:polygon(3% 0,97% 0,100% 20%,100% 80%,97% 100%,3% 100%,0 80%,0 20%)}
+.zip-player{display:flex;align-items:center;gap:8px;width:76%;margin:0 auto 18px;padding:8px 10px;background:var(--zip-cream);border:3px solid var(--zip-shadow);border-radius:6px;box-shadow:0 4px 0 var(--zip-shadow),inset 0 2px 0 #fff9;font-size:14px;font-weight:850;text-align:left}
+.zip-player span{flex:1;min-width:0;overflow-wrap:anywhere}.zip-player strong{color:var(--zip-mid)}.zip-player a{color:var(--zip-dark);background:var(--zip-light);text-decoration:none;padding:3px 7px;border-radius:4px;font-size:18px}
+.zip-icon{width:1.4em;height:1.4em;display:inline-block;flex:none;vertical-align:middle}
+.zip-actions{width:84%;gap:12px;max-width:390px}
+.zip-actions button,.zip-actions .zip-back{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;border:3px solid var(--zip-dark);border-radius:5px;min-height:54px;font-size:clamp(17px,4.7vw,23px);font-weight:900;box-shadow:0 5px 0 var(--zip-dark),inset 0 3px 0 #ffffffa0,inset 0 -4px 0 #0002,inset 3px 0 0 #ffffff45,inset -3px 0 0 #0001}
+.zip-actions .zip-create{background:linear-gradient(180deg,var(--zip-mid),var(--zip-shadow));color:var(--zip-cream);text-shadow:1px 2px 0 var(--zip-dark)}
+.zip-actions .zip-join{background:var(--zip-light)}
+.zip-actions .zip-practice{background:var(--zip-cream)}
+.zip-actions .zip-guide{width:max-content;max-width:100%;margin:7px auto 0;min-height:42px;background:var(--zip-shadow);color:var(--zip-cream);font-size:15px;border:2px solid var(--zip-cream);box-shadow:0 0 0 2px var(--zip-shadow),inset 0 0 0 2px var(--zip-shadow);padding:8px 13px}
+.zip-actions .zip-back{font-size:13px;min-height:40px}
+body:has(.zip-landing) dialog{color:#fff3df}
+body:has(.zip-landing) #birth-dialog .home-return{color:#83efcd}
+@media(max-width:370px){.zip-player{width:85%}.zip-actions{width:92%}.zip-tagline{font-size:12px}}

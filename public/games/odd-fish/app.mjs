@@ -1,4 +1,4 @@
-import {landing} from "/shared/landing.mjs?v=2";
+import {landing} from "/shared/landing.mjs?v=3";
 import { getProfile, validNickname } from "/shared/profile.mjs?v=1";
 import {
   explain,
