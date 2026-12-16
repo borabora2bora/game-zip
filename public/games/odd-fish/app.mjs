@@ -1,4 +1,4 @@
-import { getProfile, setNickname, validNickname } from "/shared/profile.mjs?v=1";
+import { getProfile, validNickname } from "/shared/profile.mjs?v=1";
 import {
   explain,
   room,
@@ -103,28 +103,26 @@ function card(c) {
     <svg aria-hidden="true"><use href="#${icon}"/></svg>
     <b>${num(c) ? `<strong>${rank}</strong>` : ""}${label(c)}</b></span>`;
 }
+function goToProfile() {
+  location.replace("/?next="+encodeURIComponent(location.pathname+location.search));
+}
 function home() {
   app.innerHTML = `<div class="home"><section class="hero"><h1>ODD <span>FISH</span></h1><p>무리에 섞이면 삼켜진다. 홀로 헤엄쳐라!</p>
 <div class="fan">${card("c7") + card("o0") + card("d9")}</div><div class="meta">3–6명　·　약 20분　·　5라운드</div></section>
 <form class="panel"><h2>게임 시작</h2><nav><button type="button" id="create">방 만들기</button><button type="button" id="join">방 참가</button></nav>
-<label>공통 닉네임 <a class="profile-edit" href="/?profile=1">홈에서 변경 ↗</a><input id="nick" maxlength="12" placeholder="닉네임을 입력하세요" autocomplete="nickname" required></label>
+<div class="player-profile"><span>플레이어</span><strong id="player-name"></strong></div>
 <label>생일 <small>· 해류 순서 결정</small><input id="birth" inputmode="numeric" maxlength="4" placeholder="월일 4자리 (예시 0315)" required></label>
 <label id="invite">방 코드<input id="code" maxlength="7" placeholder="7자리 코드" value="${code}"></label>
 <button class="primary" id="go"></button><button id="practice" type="button">혼자 연습하기</button></form></div>`;
   const common = getProfile();
-  if (common) {
-    $("#nick").value = common.nickname;
-    $("#nick").readOnly = true;
-  }
+  if (!common) return goToProfile();
+  $("#player-name").textContent = common.nickname;
   const savedBirth = localStorage.getItem("odd-birth");
   if (valid(savedBirth || "")) $("#birth").value = savedBirth;
   function selectedNickname() {
     const p = getProfile();
-    if (p) return p.nickname;
-    const value = $("#nick").value;
-    if (!validNickname(value)) { modal("공통 닉네임을 1~12자로 입력하세요."); return null; }
-    try { return setNickname(value).nickname; }
-    catch (e) { modal("닉네임을 저장할 수 없어요. 브라우저 설정을 확인하세요."); return null; }
+    if (!p) { goToProfile(); return null; }
+    return p.nickname;
   }
   let joining;
   function tab(j) {
@@ -332,7 +330,6 @@ ${host ? `<button class="add-bot" data-m="addbot" ${names.length === 6 ? "disabl
 let saved = code && (sessionStorage.getItem("odd-" + code) || localStorage.getItem("odd-profile-" + code));
 let previous;
 try { previous = saved ? JSON.parse(saved) : null; } catch {}
-if (previous && valid(previous.birth) && validNickname(previous.name)) {
-  if (!getProfile()) { try { setNickname(previous.name); } catch {} }
-  online(previous);
-} else home();
+if (!getProfile()) goToProfile();
+else if (previous && valid(previous.birth) && validNickname(previous.name)) online(previous);
+else home();

@@ -3,6 +3,11 @@ const $=s=>document.querySelector(s);
 const dialog=$("#profile-dialog"), input=$("#profile-name"), button=$("#profile-button"), form=$("#profile-form"), err=$("#profile-error");
 const shell=$("#portal-content"), cancel=$("#profile-cancel");
 let destination=null;
+const requested=new URLSearchParams(location.search).get("next");
+let next=null;
+if(requested && requested.startsWith("/games/")){
+  try {const u=new URL(requested,location.origin);if(u.origin===location.origin&&u.pathname.startsWith("/games/"))next=u.pathname+u.search+u.hash;}catch{}
+}
 function refresh(){
   const p=getProfile();
   shell.hidden=!p; shell.inert=!p; cancel.hidden=!p;
@@ -29,4 +34,6 @@ function sync(){refresh();if(!getProfile()&&!dialog.open)open();}
 window.addEventListener("pageshow",sync);
 window.addEventListener("storage",sync);
 refresh();
-if(!getProfile()||new URLSearchParams(location.search).has("profile"))open();
+if(!getProfile())open(next);
+else if(next)location.replace(next);
+else if(new URLSearchParams(location.search).has("profile"))open();
