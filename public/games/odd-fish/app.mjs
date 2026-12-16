@@ -1,3 +1,4 @@
+import {landing} from "/shared/landing.mjs?v=1";
 import { getProfile, validNickname } from "/shared/profile.mjs?v=1";
 import {
   explain,
@@ -125,11 +126,7 @@ $("#birth-form").onsubmit=e=>{
   $("#birth-dialog").close();
 };
 function home() {
-  app.innerHTML = `<div class="home"><section class="hero"><h1>ODD <span>FISH</span></h1><p>무리에 섞이면 삼켜진다. 홀로 헤엄쳐라!</p>
-<div class="fan">${card("c7") + card("o0") + card("d9")}</div><div class="meta">3–6명　·　약 20분　·　5라운드</div></section>
-<form class="panel"><h2>게임 시작</h2><nav><button type="button" id="create">방 만들기</button><button type="button" id="join">방 참가</button></nav>
-<label id="invite">방 코드<input id="code" maxlength="7" placeholder="7자리 코드" value="${code}"></label>
-<button class="primary" id="go"></button><button id="practice" type="button">혼자 연습하기</button><a class="home-return" href="/">⌂ 게임집 메인으로</a></form></div>`;
+  app.innerHTML=landing({title:"ODD",accent:"FISH",description:"무리에 섞이면 삼켜진다. 홀로 헤엄쳐라!",meta:"3–6인 전략 게임 · 5라운드 · 약 20분",art:'<img src="/shared/odd-cover.svg" alt="픽셀 물고기">',code});
   const common = getProfile();
   if (!common) return goToProfile();
   function selectedNickname() {
@@ -137,27 +134,18 @@ function home() {
     if (!p) { goToProfile(); return null; }
     return p.nickname;
   }
-  let joining;
-  function tab(j) {
-    joining = j;
-    $("#join").className = j ? "on" : "";
-    $("#create").className = j ? "" : "on";
-    $("#invite").hidden = !j;
-    $("#go").textContent = j ? "방 참가하기　→" : "방 만들기　→";
+  let last=localStorage.getItem("odd-room");
+  if(!code&&/^[A-Z2-9]{7}$/.test(last))$(".zip-actions").insertAdjacentHTML("beforeend",'<a class="zip-back" href="?room='+last+'">최근 방 다시 열기 · '+last+'</a>');
+  $("#landing-rules").onclick=()=>$("#rules").click();
+  $("#join").onclick=()=>{$("#invite").hidden=!$("#invite").hidden;if(!$("#invite").hidden)$("#code").focus();};
+  function launch(joining){
+    const birth=savedBirth();if(!birth)return requestBirth();
+    const name=selectedNickname();if(!name)return;
+    const next=joining?$("#code").value.trim().toUpperCase():"";
+    if(joining&&!/^[A-Z2-9]{7}$/.test(next))return modal("방 코드를 확인해 주세요.");
+    code=next;online({name,birth});
   }
-  tab(!!code);
-  let last = localStorage.getItem("odd-room");
-  if (!code && /^[A-Z2-9]{7}$/.test(last))
-    $("form").insertAdjacentHTML(
-      "beforeend",
-      '<p style="text-align:center"><a href="?room=' +
-        last +
-        '">최근 방 다시 열기 · ' +
-        last +
-        "</a></p>",
-    );
-  $("#join").onclick = () => tab(true);
-  $("#create").onclick = () => tab(false);
+  $("#create").onclick=()=>launch(false);
   $("#practice").onclick = () => {
     const name = selectedNickname();
     if (!name) return;
@@ -165,18 +153,7 @@ function home() {
     if (!birth) return requestBirth();
     practice({id:"me",name,birth});
   };
-  $("main form").onsubmit = (e) => {
-    e.preventDefault();
-    const birth = savedBirth();
-    if (!birth) return requestBirth();
-    const name = selectedNickname();
-    if (!name) return;
-    const profile = {name,birth};
-    code = joining ? $("#code").value.trim().toUpperCase() : "";
-    if (joining && !/^[A-Z2-9]{7}$/.test(code))
-      return modal("방 코드를 확인해 주세요.");
-    online(profile);
-  };
+  $("main form").onsubmit=e=>{e.preventDefault();launch(true);};
   requestBirth();
 }
 function fail(e) {
