@@ -1,4 +1,5 @@
-import {landing} from "/shared/landing.mjs?v=4";
+import {landing} from "/shared/landing.mjs?v=5";
+import {isRoomCode} from "/shared/room-code.mjs?v=1";
 import { getProfile, validNickname } from "/shared/profile.mjs?v=1";
 import {
   explain,
@@ -20,7 +21,7 @@ const $ = (q) => document.querySelector(q),
   app = $("main");
 let session,
   code = new URLSearchParams(location.search).get("room")?.toUpperCase() || "";
-if (!/^[A-Z2-9]{7}$/.test(code)) code = "";
+if (!isRoomCode(code)) code = "";
 function modal(html) {
   $("article").innerHTML = html;
   $("dialog").showModal();
@@ -135,13 +136,13 @@ function home() {
     return p.nickname;
   }
   let last=localStorage.getItem("odd-room");
-  if(!code&&/^[A-Z2-9]{7}$/.test(last))$(".zip-actions").insertAdjacentHTML("beforeend",'<a class="zip-back" href="?room='+last+'">최근 방 다시 열기 · '+last+'</a>');
+  if(!code&&isRoomCode(last))$(".zip-actions").insertAdjacentHTML("beforeend",'<a class="zip-back" href="?room='+last+'">최근 방 다시 열기 · '+last+'</a>');
   $("#join").onclick=()=>{$("#invite").hidden=!$("#invite").hidden;if(!$("#invite").hidden)$("#code").focus();};
   function launch(joining){
     const birth=savedBirth();if(!birth)return requestBirth();
     const name=selectedNickname();if(!name)return;
     const next=joining?$("#code").value.trim().toUpperCase():"";
-    if(joining&&!/^[A-Z2-9]{7}$/.test(next))return modal("방 코드를 확인해 주세요.");
+    if(joining&&!isRoomCode(next,code.length===7))return modal("방 코드를 확인해 주세요.");
     code=next;online({name,birth});
   }
   $("#create").onclick=()=>launch(false);
@@ -165,7 +166,7 @@ async function online(p) {
   app.innerHTML =
     '<p class="center">게임 서버 연결 중… <a href="./">돌아가기</a></p>';
   try {
-    const { connect } = await import("./net.mjs?cloud=1");
+    const { connect } = await import("./net.mjs?cloud=2");
     session = await connect(
       code,
       p,

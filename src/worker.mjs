@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { isRoomCode } from "../public/shared/room-code.mjs";
 import { room, act, view } from "../public/games/odd-fish/game.mjs";
 export { TipRoom } from "./tip-room.mjs";
 const TTL = 24 * 60 * 60 * 1000;
@@ -7,14 +8,14 @@ const json = (ws, msg) => { try { ws.send(JSON.stringify(msg)); } catch {} };
 const reject = (ws, message) => { json(ws,{type:"error",message}); try{ws.close(1008,"Rejected")}catch{} };
 export default { async fetch(request, env) {
   const url = new URL(request.url);
-  const match = /^\/api\/odd-fish\/([A-HJ-NP-Z2-9]{7})$/.exec(url.pathname);
-  if (match) {
+  const match = /^\/api\/odd-fish\/([A-HJ-NP-Z2-9]{4}|[A-HJ-NP-Z2-9]{7})$/.exec(url.pathname);
+  if (match && isRoomCode(match[1])) {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("WebSocket required",{status:426});
     if (request.headers.get("Origin") !== url.origin) return new Response("Forbidden",{status:403});
     return env.ODD_ROOMS.get(env.ODD_ROOMS.idFromName(match[1])).fetch(request);
   }
-  const tip = /^\/api\/tipping-point\/([A-HJ-NP-Z2-9]{7})$/.exec(url.pathname);
-  if(tip){
+  const tip = /^\/api\/tipping-point\/([A-HJ-NP-Z2-9]{4}|[A-HJ-NP-Z2-9]{7})$/.exec(url.pathname);
+  if(tip && isRoomCode(tip[1])){
     if(request.headers.get("Upgrade")?.toLowerCase()!=="websocket")return new Response("WebSocket required",{status:426});
     if(request.headers.get("Origin")!==url.origin)return new Response("Forbidden",{status:403});
     return env.TIP_ROOMS.get(env.TIP_ROOMS.idFromName(tip[1])).fetch(request);
@@ -27,7 +28,7 @@ export class OddRoom extends DurableObject {
   async fetch(request){
     if(this.ctx.getWebSockets().length>=18)return new Response("Room busy",{status:429});
     const pair=new WebSocketPair(); const [client,server]=Object.values(pair);
-    this.ctx.acceptWebSocket(server);server.serializeAttachment({id:null});
+    this.ctx.acceptWebSocket(server);server.serializeAttachment({id:null,legacy:new URL(request.url).pathname.split('/').pop().length===7});
     return new Response(null,{status:101,webSocket:client});
   }
   webSocketMessage(ws,raw){
@@ -56,7 +57,7 @@ export class OddRoom extends DurableObject {
       const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(m.token));
       id=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
       const p={id,name:m.name.trim(),birth:m.birth};
-      if(!s){if(m.create!==true)return reject(ws,"방을 찾을 수 없어요.");s=room(p);await this.persist(s);}
+      if(!s){if(m.create!==true)return reject(ws,"방을 찾을 수 없어요.");if(ws.deserializeAttachment()?.legacy)return reject(ws,"새 방은 4자리 코드로 만들어 주세요.");s=room(p);await this.persist(s);}
       else if(!s.players.some(p=>p.id===id)){
         if(m.create===true)return reject(ws,"방 코드가 중복됐어요. 다시 만들어 주세요.");
         if(!act(s,p,"join"))return reject(ws,"이미 시작했거나 가득 찬 방입니다.");

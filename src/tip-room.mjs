@@ -5,7 +5,7 @@ const send=(ws,x)=>{try{ws.send(JSON.stringify(x));}catch{}};
 const reject=(ws,message)=>{send(ws,{type:"error",message});try{ws.close(1008,"Rejected");}catch{}};
 export class TipRoom extends DurableObject{
 constructor(ctx,env){super(ctx,env);this.chain=Promise.resolve();}
-async fetch(){if(this.ctx.getWebSockets().length>=24)return new Response("Busy",{status:429});const [client,server]=Object.values(new WebSocketPair());this.ctx.acceptWebSocket(server);server.serializeAttachment({id:null});return new Response(null,{status:101,webSocket:client});}
+async fetch(request){if(this.ctx.getWebSockets().length>=24)return new Response("Busy",{status:429});const [client,server]=Object.values(new WebSocketPair());this.ctx.acceptWebSocket(server);server.serializeAttachment({id:null,legacy:new URL(request.url).pathname.split('/').pop().length===7});return new Response(null,{status:101,webSocket:client});}
 serial(fn){const job=this.chain.then(fn);this.chain=job.catch(()=>{});return job;}
 async save(s){const now=Date.now();await this.ctx.storage.put("state",s);await this.ctx.storage.setAlarm(s.phase==="LOBBY"||s.phase==="GAME_END"?now+TTL:Math.max(now+50,s.deadline));}
 broadcast(s){for(const ws of this.ctx.getWebSockets()){const id=ws.deserializeAttachment()?.id;if(s.players.some(p=>p.id===id))send(ws,{type:"view",view:view(s,id)});}}
@@ -17,8 +17,8 @@ let s=await this.ctx.storage.get("state"),id=ws.deserializeAttachment()?.id;
 if(!id){if(m.type!=="hello"||typeof m.token!=="string"||!/^[a-f0-9]{64}$/.test(m.token)||typeof m.name!=="string"||!m.name.trim()||m.name.trim().length>12)return reject(ws,"프로필을 확인하세요.");
 const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(m.token));id=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
 if(s&&s.schema!==6)return reject(ws,"이전 버전 방입니다. 새 방을 만들어 주세요.");
-if(!s){if(m.create!==true)return reject(ws,"방을 찾을 수 없어요.");const capacity=m.capacity;if(!Number.isInteger(capacity)||capacity<3||capacity>8)return reject(ws,"참가 인원은 3~8명으로 설정하세요.");s=create(player(id,m.name.trim()),capacity);}
-else if(!s.players.some(p=>p.id===id)){if(m.create||s.phase!=="LOBBY"||s.players.length>=s.capacity)return reject(ws,"방이 가득 찼거나 이미 시작했어요.");s.players.push(player(id,m.name.trim()));}
+if(!s){if(m.create!==true)return reject(ws,"방을 찾을 수 없어요.");if(ws.deserializeAttachment()?.legacy)return reject(ws,"새 방은 4자리 코드로 만들어 주세요.");const capacity=m.capacity;if(!Number.isInteger(capacity)||capacity<3||capacity>8)return reject(ws,"참가 인원은 3~8명으로 설정하세요.");s=create(player(id,m.name.trim()),capacity);}
+else if(!s.players.some(p=>p.id===id)){if(m.create)return reject(ws,"방 코드가 중복됐어요. 다시 만들어 주세요.");if(s.phase!=="LOBBY"||s.players.length>=s.capacity)return reject(ws,"방이 가득 찼거나 이미 시작했어요.");s.players.push(player(id,m.name.trim()));}
 for(const other of this.ctx.getWebSockets())if(other!==ws&&other.deserializeAttachment()?.id===id){other.serializeAttachment({id:null});try{other.close(4001,"Replaced");}catch{}}
 ws.serializeAttachment({id});await this.tick(s);return;}
 if(!s||s.schema!==6||!s.players.some(p=>p.id===id))return reject(ws,"방이 종료되었어요.");

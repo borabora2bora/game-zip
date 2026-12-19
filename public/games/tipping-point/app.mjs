@@ -1,4 +1,5 @@
-import {landing} from "/shared/landing.mjs?v=4";
+import {landing} from "/shared/landing.mjs?v=5";
+import {isRoomCode,randomRoomCode} from "/shared/room-code.mjs?v=1";
 import {getProfile} from "/shared/profile.mjs?v=1";
 const $=s=>document.querySelector(s),root=$("#app");
 $("#rules").onclick=()=>$("#guide").showModal();$("#close").onclick=()=>$("#guide").close();
@@ -6,18 +7,19 @@ const profile=getProfile();
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ids=["SMALL","MEDIUM","LARGE"],labels={SMALL:"소형",MEDIUM:"중형",LARGE:"대형"},chips={red:"빨강",green:"초록",blue:"파랑",gold:"황금"};
 let code=new URLSearchParams(location.search).get("room")?.toUpperCase()||"",ws,v,token,creating=false,stopped=false,retry=0,selected=null,chip=null,target="SMALL",draft=["","",""],stage="",reconnectTimer;
-if(!/^[A-HJ-NP-Z2-9]{7}$/.test(code))code="";
-const randomCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(7)),b=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b%32]).join("");
+if(!isRoomCode(code))code="";
+const newToken=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");
+let collisions=0;
 function home(message=""){root.classList.remove("tip-game","tip-lobby");root.innerHTML=landing({title:"TIPPING",accent:"POINT",description:"숨겨진 임계점을 추리하고 1등을 노려보세요",meta:"3~8인 전략 게임 · 2라운드 · 14턴",art:'<img src="/shared/tip-cover.svg" alt="무너지는 픽셀 숫자 큐브">',code,message});
 $("#create").onclick=()=>chooseCapacity(false);
 $("#join").onclick=()=>{$("#invite").hidden=!$("#invite").hidden;if(!$("#invite").hidden)$("#code").focus();};
-$(".zip-actions").onsubmit=e=>{e.preventDefault();const c=$("#code").value.trim().toUpperCase();if(!/^[A-HJ-NP-Z2-9]{7}$/.test(c)){$(".zip-error").textContent="방 코드를 확인해 주세요.";return;}connect(c,false);};
+$(".zip-actions").onsubmit=e=>{e.preventDefault();const c=$("#code").value.trim().toUpperCase();if(!isRoomCode(c,code.length===7)){$(".zip-error").textContent="방 코드를 확인해 주세요.";return;}connect(c,false);};
 $("#practice").onclick=()=>chooseCapacity(true);}
 let solo=false,soloStarted=false,capacity=6;
-function chooseCapacity(practice){const d=$("#capacity-dialog");$("#capacity-form").onsubmit=ev=>{ev.preventDefault();capacity=Number($("#capacity").value);d.close();connect(randomCode(),true,practice);};d.showModal();}
+function chooseCapacity(practice){const d=$("#capacity-dialog");$("#capacity-form").onsubmit=ev=>{ev.preventDefault();capacity=Number($("#capacity").value);d.close();connect(randomRoomCode(),true,practice);};d.showModal();}
 $("#capacity-cancel").onclick=()=>$("#capacity-dialog").close();
-function connect(c,make,practice=false){code=c;creating=make;solo=practice;soloStarted=false;stopped=false;retry=0;const key="tip-token-"+code;token=localStorage.getItem(key);if(!token||!/^[a-f0-9]{64}$/.test(token)){token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");localStorage.setItem(key,token);}root.innerHTML="<p>게임 서버 연결 중…</p>";open();}
-function open(){if(stopped)return;const socket=ws=new WebSocket((location.protocol==="https:"?"wss:":"ws:")+"//"+location.host+"/api/tipping-point/"+code);const timeout=setTimeout(()=>socket.close(),10000);socket.onopen=()=>socket.send(JSON.stringify({type:"hello",token,name:profile.nickname,create:creating,capacity}));socket.onmessage=e=>{if(socket!==ws)return;let m;try{m=JSON.parse(e.data);}catch{return;}if(m.type==="error"||m.type==="closed"){stopped=true;clearTimeout(timeout);socket.close();home(m.message||"방이 종료되었어요.");return;}if(m.type!=="view")return;clearTimeout(timeout);creating=false;retry=0;history.replaceState(null,"","?room="+code);v=m.view;render();if(solo&&!soloStarted&&v.phase==="LOBBY"){if(v.players.length<v.capacity)send("bots");else if(!v.players.find(p=>p.id===v.me.id).ready)send("ready");else{soloStarted=true;send("start");}}};socket.onclose=e=>{clearTimeout(timeout);if(stopped||socket!==ws)return;if(e.code===4001||++retry>5){stopped=true;home("연결이 종료되었어요. 다시 접속해 주세요.");return;}const status=$("#connection");if(status)status.textContent="재연결 중…";reconnectTimer=setTimeout(open,Math.min(4000,500*2**(retry-1)));};}
+function connect(c,make,practice=false){code=c;creating=make;solo=practice;soloStarted=false;stopped=false;retry=0;collisions=0;token=make?newToken():localStorage.getItem("tip-token-"+code);if(!token||!/^[a-f0-9]{64}$/.test(token))token=newToken();root.innerHTML="<p>게임 서버 연결 중…</p>";open();}
+function open(){if(stopped)return;const socket=ws=new WebSocket((location.protocol==="https:"?"wss:":"ws:")+"//"+location.host+"/api/tipping-point/"+code);const timeout=setTimeout(()=>socket.close(),10000);socket.onopen=()=>socket.send(JSON.stringify({type:"hello",token,name:profile.nickname,create:creating,capacity}));socket.onmessage=e=>{if(socket!==ws)return;let m;try{m=JSON.parse(e.data);}catch{return;}if(m.type==="error"&&creating&&m.message==="방 코드가 중복됐어요. 다시 만들어 주세요."&&++collisions<=5){clearTimeout(timeout);socket.close();code=randomRoomCode();token=newToken();retry=0;open();return;}if(m.type==="error"||m.type==="closed"){stopped=true;clearTimeout(timeout);socket.close();home(m.message||"방이 종료되었어요.");return;}if(m.type!=="view")return;clearTimeout(timeout);localStorage.setItem("tip-token-"+code,token);creating=false;retry=0;history.replaceState(null,"","?room="+code);v=m.view;render();if(solo&&!soloStarted&&v.phase==="LOBBY"){if(v.players.length<v.capacity)send("bots");else if(!v.players.find(p=>p.id===v.me.id).ready)send("ready");else{soloStarted=true;send("start");}}};socket.onclose=e=>{clearTimeout(timeout);if(stopped||socket!==ws)return;if(e.code===4001||++retry>5){stopped=true;home("연결이 종료되었어요. 다시 접속해 주세요.");return;}const status=$("#connection");if(status)status.textContent="재연결 중…";reconnectTimer=setTimeout(open,Math.min(4000,500*2**(retry-1)));};}
 function send(action,extra={}){if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"move",action,version:v.version,...extra}));}
 const name=id=>esc(v.players.find(p=>p.id===id)?.name||"");
 function leave(){stopped=true;clearTimeout(reconnectTimer);if(ws?.readyState===WebSocket.OPEN&&v?.phase==="LOBBY")ws.send(JSON.stringify({type:"leave"}));ws?.close();location.href="./";}
