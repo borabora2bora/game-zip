@@ -1,13 +1,13 @@
 import {landing} from "/shared/landing.mjs?v=6";
 import {getProfile} from "/shared/profile.mjs?v=1";
 import {isRoomCode,randomRoomCode} from "/shared/room-code.mjs?v=1";
-import {STOCKS,LABELS,create,player,start,act,advance,view} from "./engine.mjs?v=1";
+import {STOCKS,LABELS,create,player,start,act,advance,view,rps} from "./engine.mjs?v=2";
 const $=s=>document.querySelector(s),root=$("#app"),profile=getProfile();
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const signed=n=>n>0?"+"+n:String(n),tone=n=>n>0?"up":n<0?"down":"muted";
 const colors=["#e66b2d","#558748","#d81e3c","#3269ca"];
 const stockLines=[["불개미","증권"],["존버","식품"],["떡상","테크"],["투더문","항공"]];
-const names={list:"상장",wallet:"지갑 등록",fund:"주가 조작",peek:"돋보기",auditWallet:"감사 (지갑)",auditMarket:"감사 (시장)",average:"물타기",discard:"정비 카드 버리기",tidy:"카드 정비",fallback:"카드 버리기",pass:"패스"};
+const names={list:"상장",wallet:"지갑 등록",fund:"주가 조작",peek:"돋보기",auditWallet:"감사 (지갑)",auditMarket:"감사 (시장)",average:"물타기",halt:"거래정지",discard:"정비 카드 버리기",tidy:"카드 정비",fallback:"카드 버리기",pass:"패스"};
 let code=(new URLSearchParams(location.search).get("room")||"").toUpperCase();
 if(!isRoomCode(code,false))code="";
 let capacity=3,solo=false,state=null,v=null,socket=null,token,creating=false,stopped=true,attempt=0,collisions=0,retryTimer,botTimer,selected=[],lastVersion=-1,pending=false;
@@ -16,7 +16,7 @@ $("#rules").onclick=()=>$("#guide").showModal();
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
 function home(message=""){
  stopped=true;clearTimeout(botTimer);clearTimeout(retryTimer);pending=false;v=null;lastVersion=-1;selected=[];
- root.innerHTML=landing({title:"ANT",accent:"WARS",description:"내 주식은 몰래 띄우고, 망한 주식은 떠넘겨라!",meta:"3~4인 전략 게임 · 약 20분 · 49장",art:'<img src="/shared/ant-cover.png" alt="주가 차트와 개미 픽셀 아트">',code,message});
+ root.innerHTML=landing({title:"ANT",accent:"WARS",description:"내 주식은 몰래 띄우고, 망한 주식은 떠넘겨라!",meta:"3~5인 전략 게임 · 약 20분 · 카드 50장 (46장 사용)",art:'<img src="/shared/ant-cover.png" alt="주가 차트와 개미 픽셀 아트">',code,message});
  $("#join").onclick=()=>{$("#invite").hidden=!$("#invite").hidden;if(!$("#invite").hidden)$("#code").focus();};
  $("#create").onclick=()=>choose(false);$("#practice").onclick=()=>choose(true);
  $(".zip-actions").onsubmit=e=>{e.preventDefault();const c=$("#code").value.trim().toUpperCase();if(!isRoomCode(c,false)){$(".zip-error").textContent="영문과 숫자가 섞인 4자리 코드를 입력해 주세요.";return;}connect(c,false);};
@@ -28,7 +28,11 @@ function practiceGame(){
  while(state.players.length<capacity)state.players.push(player("bot-"+state.players.length,"개미봇 "+state.players.length,true));
  start(state);receive(view(state,"me"));scheduleBot();
 }
-function scheduleBot(){clearTimeout(botTimer);if(!solo||stopped||!["PLAY","TIDY"].includes(state.phase))return;if(state.players[state.current].bot)botTimer=setTimeout(()=>{advance(state,Date.now(),true);receive(view(state,"me"));scheduleBot();},450);}
+function scheduleBot(){
+ clearTimeout(botTimer);if(!solo||stopped||!["PLAY","TIDY","TIE"].includes(state.phase))return;
+ const botReady=state.phase==="TIE"?state.tieGroups[0].ids.some(id=>!state.rpsChoices[id]&&state.players.find(p=>p.id===id)?.bot):state.players[state.current].bot;
+ if(botReady)botTimer=setTimeout(()=>{advance(state,0,false);receive(view(state,"me"));scheduleBot();},450);
+}
 function connect(c,make){
  clearTimeout(retryTimer);clearTimeout(botTimer);solo=false;stopped=false;code=c;creating=make;attempt=0;collisions=0;
  token=make?freshToken():localStorage.getItem("ant-token-"+code);if(!/^[a-f0-9]{64}$/.test(token||""))token=freshToken();
@@ -52,11 +56,11 @@ function open(){
 }
 function receive(value){if(!value)return;v=value;pending=false;if(lastVersion!==v.version){selected=[];lastVersion=v.version;}render();}
 function send(type,extra={}){
- if(solo){if(type==="move"&&act(state,"me",extra.move)){receive(view(state,"me"));scheduleBot();}return;}
+ if(solo){const ok=type==="move"?act(state,"me",extra.move):type==="rps"?rps(state,"me",extra.choice):false;if(ok){receive(view(state,"me"));scheduleBot();}return;}
  if(pending||socket?.readyState!==WebSocket.OPEN)return;pending=true;socket.send(JSON.stringify({type,version:v.version,...extra}));
 }
 function leave(){
- if(v&&["PLAY","TIDY"].includes(v.phase)&&!confirm("게임에서 나갈까요? 온라인 방은 초대 링크로 다시 접속할 수 있어요."))return;
+ if(v&&["PLAY","TIDY","TIE"].includes(v.phase)&&!confirm("게임에서 나갈까요? 온라인 방은 초대 링크로 다시 접속할 수 있어요."))return;
  stopped=true;clearTimeout(botTimer);clearTimeout(retryTimer);
  if(!solo&&socket?.readyState===WebSocket.OPEN){socket.send(JSON.stringify({type:"leave"}));socket.close();}
  location.href=location.pathname;
@@ -72,7 +76,7 @@ function lobby(){
 function listingName(id){const l=v.market.find(l=>l.id===id);return l?STOCKS[l.stock]+" · 상장 카드 "+(v.market.filter(x=>x.stock===l.stock).indexOf(l)+1):"";}
 function targetLabel(m){
  if(m.type==="wallet")return playerName(m.target)+" 지갑";
- if(["fund","average","auditMarket"].includes(m.type))return listingName(m.target)+(m.type==="fund"?" · "+(m.side==="up"?"상승":"하락")+" · "+(m.hidden?"비공개":"공개"):"");
+ if(["fund","average","auditMarket","halt"].includes(m.type))return listingName(m.target)+(m.type==="fund"?" · "+(m.side==="up"?"상승":"하락")+" · "+(m.hidden?"비공개":"공개"):"");
  if(["peek","auditWallet"].includes(m.type)){
   for(const p of v.players){const i=p.wallet.findIndex(c=>c.id===m.target);if(i>=0)return p.name+" 지갑 "+(i+1)+"번";}
   for(const l of v.market)for(const side of ["up","down"]){const i=l[side].findIndex(c=>c.id===m.target);if(i>=0)return listingName(l.id)+" · "+(side==="up"?"상승":"하락")+" "+(i+1)+"번";}
@@ -85,11 +89,12 @@ function stockFace(stock){
 function card(c){
  const sel=selected.includes(c.id),tidying=v.phase==="TIDY";
  const discardable=!tidying||sel||v.moves.some(m=>m.type==="discard"&&m.cards.includes(c.id)&&selected.every(id=>m.cards.includes(id)));
- const active=v.current===v.me.id&&v.phase!=="END"&&!pending&&discardable;
+ const active=v.current===v.me.id&&["PLAY","TIDY"].includes(v.phase)&&!pending&&discardable;
  let inside="",cl="",label="";
  if(c.kind==="stock"){cl="stock";inside=stockFace(c.stock);label=STOCKS[c.stock]+" 종목 카드";}
  if(c.kind==="fund"){cl="fund";inside='<span class="rise">▲ +'+c.value+'</span><strong class="fund-number">'+c.value+'</strong><span class="fall">▼ −'+c.value+'</span>';label="자금 "+c.value;}
  if(c.kind==="peek"||c.kind==="audit"){cl="special";const peek=c.kind==="peek";label=peek?"돋보기":"감사";inside='<span class="special-symbol '+(peek?"magnifier":"audit-symbol")+'" aria-hidden="true"></span><strong>'+label+'</strong><small>'+(peek?"비공개 확인":"상장폐지")+'</small>';}
+ if(c.kind==="halt"){cl="special halt-card";label="거래정지";inside='<span class="halt-symbol" aria-hidden="true">Ⅱ</span><strong>거래정지</strong><small>자금 · 감사 금지</small>';}
  return '<button class="card '+cl+(sel?" selected":"")+(!discardable?" not-discardable":"")+'" data-card="'+esc(c.id)+'" aria-label="'+esc(label)+'" aria-pressed="'+sel+'" '+(!active?"disabled":"")+'>'+inside+'</button>';
 }
 function fund(c,side,i){
@@ -98,47 +103,57 @@ function fund(c,side,i){
  return '<div class="fund-tab '+side+(hidden?" concealed":"")+'" title="'+(hidden?(known?"비공개 자금 · 나만 확인":"비공개 자금"):"공개 자금")+'"><span class="fund-tab-index">'+(i+1)+'</span><b>'+symbol+value+'</b>'+(hidden?'<span class="hidden-mark" aria-label="비공개">▧</span>':'')+'</div>';
 }
 function listing(l,n){
- return '<div class="listing"><div class="listing-label"><span>상장 카드 '+(n+1)+'</span><strong class="'+tone(l.price)+'">'+signed(l.price)+'</strong></div><div class="card-stack"><div class="fund-pile rise-pile">'+l.up.map((c,i)=>fund(c,"up",i)).join("")+'</div><div class="stock-face market-face">'+stockFace(l.stock)+'</div><div class="fund-pile fall-pile">'+l.down.map((c,i)=>fund(c,"down",i)).join("")+'</div></div></div>';
+ return '<div class="listing"><div class="listing-label"><span>상장 카드 '+(n+1)+'</span><strong class="'+tone(l.price)+'">'+signed(l.price)+'</strong></div><div class="card-stack"><div class="fund-pile rise-pile">'+l.up.map((c,i)=>fund(c,"up",i)).join("")+'</div><div class="stock-face market-face'+(l.halted?' is-halted':'')+'">'+stockFace(l.stock)+(l.halted?'<span class="halt-badge">거래정지</span>':'')+'</div><div class="fund-pile fall-pile">'+l.down.map((c,i)=>fund(c,"down",i)).join("")+'</div></div></div>';
 }
 function market(){
- return '<section class="panel market-panel"><div class="row market-heading"><h2>공유홀 · 주식 시장</h2><small>'+(v.phase==="END"?"최종 주가":"공개 카드 기준 주가")+'</small></div><div class="market">'+STOCKS.map((name,i)=>{const ls=v.market.filter(l=>l.stock===i),count=ls.length,upSlots=Math.max(0,...ls.map(l=>l.up.length));return '<div class="stock-group" data-listings="'+count+'" style="--listing-count:'+Math.max(1,count)+';--up-slots:'+upSlots+'"><div class="stock-title"><strong>'+name+'</strong><span class="price '+tone(v.values[i])+'">총 '+signed(v.values[i])+'</span></div><small class="listed-count">'+ls.length+'/3 상장</small>'+(ls.length?'<div class="listing-list">'+ls.map(listing).join("")+'</div>':'<div class="empty-listing">미상장</div>')+'</div>';}).join("")+'</div></section>';
+ return '<section class="panel market-panel"><div class="row market-heading"><h2>공유홀 · 주식 시장</h2><small>'+(["TIE","END"].includes(v.phase)?"최종 주가":"공개 카드 기준 주가")+'</small></div><div class="market">'+STOCKS.map((name,i)=>{const ls=v.market.filter(l=>l.stock===i),count=ls.length,upSlots=Math.max(0,...ls.map(l=>l.up.length));return '<div class="stock-group" data-listings="'+count+'" style="--listing-count:'+Math.max(1,count)+';--up-slots:'+upSlots+'"><div class="stock-title"><strong>'+name+'</strong><span class="price '+tone(v.values[i])+'">총 '+signed(v.values[i])+'</span></div><small class="listed-count">'+ls.length+'/3 상장</small>'+(ls.length?'<div class="listing-list">'+ls.map(listing).join("")+'</div>':'<div class="empty-listing">미상장</div>')+'</div>';}).join("")+'</div></section>';
 }
 function walletFace(c,i){
  const known=c.stock!==undefined||c.known!==undefined,stock=c.stock??c.known;
  if(known)return '<div class="wallet-item"><div class="stock-face wallet-face">'+stockFace(stock)+'</div><small>'+(c.stock!==undefined?"공개":"나만 확인")+' · '+(i+1)+'번</small></div>';
  return '<div class="wallet-item"><div class="card-back" aria-label="비공개 종목 '+(i+1)+'번"><span class="back-emblem" aria-hidden="true">◆</span><strong>ANT<br>WARS</strong></div><small>'+ (i+1) +'번</small></div>';
 }
-function wallets(){return '<section class="panel"><div class="row"><h2>플레이어 지갑</h2><small>'+(v.phase==="END"?"종목 공개":"종목은 비공개")+'</small></div><div class="wallets">'+v.players.map(p=>'<div class="seat '+(p.id===v.current?"current":"")+'"><div class="row"><span class="name">'+esc(p.name)+(p.id===v.me.id?" (나)":"")+'</span>'+(p.id===v.current?'<span class="badge">차례</span>':'')+'</div><small>손패 '+p.handCount+' · 지갑 '+p.wallet.length+'</small><div class="wallet">'+p.wallet.map(walletFace).join("")+'</div></div>').join("")+'</div></section>';}
-function results(){return '<section class="panel"><h2>최종 순위</h2><div class="result">'+v.score.ranked.map(p=>'<div class="seat"><div class="row"><span class="rank">'+p.rank+'위 · '+esc(p.name)+'</span><strong class="'+tone(p.points)+'">'+signed(p.points)+'점</strong></div><small>종목 '+p.kinds+'종 · 손패 숫자 합 '+p.handSum+'</small><div class="wallet">'+p.wallet.map(c=>'<div class="wallet-item"><div class="stock-face wallet-face">'+stockFace(c.stock)+'</div><strong class="'+tone(c.price)+'">'+signed(c.price)+'점</strong></div>').join("")+'</div></div>').join("")+'</div><button id="new" class="primary full">처음으로</button></section>';}
+function wallets(){return '<section class="panel"><div class="row"><h2>플레이어 지갑</h2><small>'+ (["TIE","END"].includes(v.phase)?"종목 공개":"종목은 비공개")+'</small></div><div class="wallets">'+v.players.map(p=>'<div class="seat '+(p.id===v.current&&["PLAY","TIDY"].includes(v.phase)?"current":"")+'"><div class="row"><span class="name">'+esc(p.name)+(p.id===v.me.id?" (나)":"")+'</span>'+(p.id===v.current&&["PLAY","TIDY"].includes(v.phase)?'<span class="badge">차례</span>':'')+'</div><small>손패 '+p.handCount+' · 지갑 '+p.wallet.length+'</small><div class="wallet-meta"><span class="coin">● '+p.listingBonus+'점</span>'+(p.id===v.last?'<span class="last-seat">마지막 −1점</span>':'')+(p.hasHalt?'<span class="halt-tag">거래정지 보유</span>':'')+'</div><div class="wallet">'+p.wallet.map(walletFace).join("")+'</div></div>').join("")+'</div></section>';}
+const rpsLabels={rock:"✊ 바위",paper:"✋ 보",scissors:"✌️ 가위"};
+function rpsLast(){const last=v.rpsLast;return last?'<p class="rps-last">'+last.choices.map(c=>esc(playerName(c.id))+" "+rpsLabels[c.choice]).join(" · ")+'<br>'+ (last.winners.length?"승리: "+last.winners.map(id=>esc(playerName(id))).join(", "):"무승부 · 다시 선택")+'</p>':"";}
+function tiePanel(){
+ if(v.phase!=="TIE")return "";
+ const t=v.tie,mine=t.ids.includes(v.me.id);
+ return '<section class="panel rps-panel"><h2>동점 · 가위바위보</h2><p class="muted">'+t.round+'번째 승부</p>'+rpsLast()+'<div class="rps-players">'+t.ids.map(id=>'<span class="badge">'+esc(playerName(id))+' · '+(t.submitted.includes(id)?"선택 완료":"대기")+'</span>').join("")+'</div>'+(mine&&!t.myChoice?'<div class="rps-buttons">'+Object.entries(rpsLabels).map(([k,label])=>'<button class="primary" data-rps="'+k+'" '+(pending?"disabled":"")+'>'+label+'</button>').join("")+'</div>':mine?'<p class="status">내 선택: '+rpsLabels[t.myChoice]+' · 동시 공개 대기</p>':'<p class="status">동점자의 승부를 기다리는 중…</p>')+'</section>';
+}
+function results(){return '<section class="panel"><h2>'+(v.phase==="TIE"?"점수 · 순위 결정 중":"최종 순위")+'</h2><div class="result">'+v.score.ranked.map(p=>'<div class="seat"><div class="row"><span class="rank">'+p.rank+'위 · '+esc(p.name)+'</span><strong class="'+tone(p.points)+'">'+signed(p.points)+'점</strong></div><small>주식 '+signed(p.stockPoints)+' · 첫 상장 +'+p.bonus+' · 마지막 −'+p.penalty+'</small><br><small>종목 '+p.kinds+'종 · 지갑 '+p.walletCount+'장</small><div class="wallet">'+p.wallet.map(c=>'<div class="wallet-item"><div class="stock-face wallet-face">'+stockFace(c.stock)+'</div><strong class="'+tone(c.price)+'">'+signed(c.price)+'점</strong></div>').join("")+'</div></div>').join("")+'</div>'+(v.phase==="END"?rpsLast()+'<button id="new" class="primary full">처음으로</button>':'')+'</section>';}
 function render(){
  if(v.phase==="LOBBY"){lobby();return;}
- const mine=v.current===v.me.id&&v.phase!=="END";
- root.innerHTML='<div class="gamebar row"><div><b>ANT WARS</b><div class="section-label">'+(solo?"연습 모드":esc(code))+' · '+v.turn+'턴 · 더미 '+v.deckCount+'장</div></div><div><span class="status" id="timer"></span> <button id="leave">나가기</button></div></div>'+(v.phase==="END"?results():'<div class="panel row"><span class="status">'+(mine?"내 차례입니다":esc(playerName(v.current))+" 차례")+'</span><small>'+(v.finishing?"마지막 바퀴":v.phase==="TIDY"?"버릴 카드 2장 선택":"행동은 한 번")+'</small></div>')+market()+wallets()+(v.phase!=="END"?'<section class="panel"><div class="row"><h2>내 손패</h2><small>'+v.me.hand.length+'장</small></div><div class="hand">'+v.me.hand.map(card).join("")+'</div><div id="actions"></div></section>':'')+'<div class="row"><button id="peeks">돋보기 기록 ('+v.me.notes.length+')</button><button id="logs">시장 기록</button></div><p id="connection" role="status"></p>';
+ const end=["TIE","END"].includes(v.phase),mine=v.current===v.me.id&&!end,latest=v.log.at(-1);
+ root.innerHTML='<div class="gamebar row"><div><b>ANT WARS</b><div class="section-label">'+(solo?"연습 모드":esc(code))+' · '+v.turn+'턴 · 더미 '+v.deckCount+'장</div></div><div><span class="status" id="timer"></span> <button id="leave">나가기</button></div></div>'+(end?tiePanel()+results():'<div class="panel row"><span class="status">'+(mine?"내 차례입니다":esc(playerName(v.current))+" 차례")+'</span><small>'+(v.finishing?"마감 임박!":v.phase==="TIDY"?"버릴 카드 "+v.tidyCount+"장 선택":"행동은 한 번")+'</small></div>')+(latest&&!end?'<div class="recent-action">'+esc(latest.player)+' · '+esc(latest.message)+'</div>':'')+market()+wallets()+(!end?'<section class="panel"><div class="row"><h2>내 손패</h2><small>'+v.me.hand.length+'장</small></div><div class="hand">'+v.me.hand.map(card).join("")+'</div>'+(v.me.halt?'<div class="held-halt"><small>공개 보유 카드 · 손패 제외</small>'+card(v.me.halt)+'</div>':'')+'<div id="actions"></div></section>':'')+'<div class="row"><button id="peeks">돋보기 기록 ('+v.me.notes.length+')</button><button id="logs">시장 기록</button></div><p id="connection" role="status"></p>';
  $("#leave").onclick=leave;if($("#new"))$("#new").onclick=()=>location.href=location.pathname;
  $("#peeks").onclick=()=>{$("#note-list").innerHTML=v.me.notes.map(n=>'<div class="logline">'+n.turn+'턴 · '+esc(n.label)+'<br><b>'+(n.kind==="stock"?STOCKS[n.stock]:n.value)+'</b></div>').join("")||'<p>확인한 카드가 없습니다.</p>';$("#notes").showModal();};
  $("#logs").onclick=()=>{$("#history-list").innerHTML=[...v.log].reverse().map(l=>'<div class="logline">'+l.turn+'턴 · '+esc(l.player)+'<br>'+esc(l.message)+'</div>').join("")||'<p>아직 기록이 없습니다.</p>';$("#history").showModal();};
  document.querySelectorAll("[data-card]").forEach(b=>b.onclick=()=>{if(pending)return;const id=b.dataset.card;selected=selected.includes(id)?selected.filter(x=>x!==id):selected.length<2?[...selected,id]:[id];
   render();});
+ document.querySelectorAll("[data-rps]").forEach(b=>b.onclick=()=>{if(pending)return;send("rps",{choice:b.dataset.rps});if(!solo)render();});
  if($("#actions"))renderActions(mine);
  updateTimer();
 }
 function renderActions(mine){
  if(!mine){$("#actions").innerHTML='<small>다른 플레이어의 행동을 기다리는 중…</small>';return;}
  if(v.phase==="TIDY"){
-  const discard=selected.length===2?v.moves.find(m=>m.type==="discard"&&m.cards.length===2&&m.cards.every(c=>selected.includes(c))):null;
-  $("#actions").innerHTML='<div class="actions"><p class="status">'+(pending?"선택한 카드 2장을 버리는 중…":"버릴 카드 "+selected.length+"/2장 선택")+'</p><button type="button" id="discard" class="primary" '+(!discard||pending?"disabled":"")+'>2장 버리기</button></div>';
+  const n=v.tidyCount,discard=selected.length===n?v.moves.find(m=>m.type==="discard"&&m.cards.length===n&&m.cards.every(c=>selected.includes(c))):null;
+  $("#actions").innerHTML='<div class="actions"><p class="status">'+(pending?"선택한 카드를 버리는 중…":"버릴 카드 "+selected.length+"/"+n+"장 선택")+'</p><button type="button" id="discard" class="primary" '+(!discard||pending?"disabled":"")+'>'+n+'장 버리기</button></div>';
   $("#discard").onclick=()=>{if(!discard||pending)return;send("move",{move:discard});if(!solo)render();};return;
  }
+ const pass=v.moves.find(m=>m.type==="pass");if(pass){$("#actions").innerHTML='<button id="pass" class="primary full">차례 넘기기</button>';$("#pass").onclick=()=>send("move",{move:pass});return;}
  const sameCards=m=>m.cards.length===selected.length&&m.cards.every(id=>selected.includes(id));
  const moves=v.moves.filter(sameCards).filter(m=>m.cards.length>0||m.type==="pass");
  const tidy=v.moves.find(m=>m.type==="tidy");
  const two=v.moves.some(m=>m.cards.length===2&&selected.every(id=>m.cards.includes(id)));
- $("#actions").innerHTML='<div class="actions">'+(v.phase==="TIDY"?'<p class="status">버릴 카드 2장을 선택하세요.</p>':'<small>'+(selected.length?selected.length+"장 선택"+(two&&selected.length===1?" · 두 번째 카드도 선택 가능":""):"손패를 탭해 행동을 선택하세요.")+'</small>')+(moves.length?'<label for="move">행동 선택</label><select id="move"><option value="">선택하세요</option>'+moves.map((m,i)=>'<option value="'+i+'">'+esc(names[m.type]+(targetLabel(m)!==names[m.type]?" · "+targetLabel(m):""))+'</option>').join("")+'</select><button id="confirm" class="primary" disabled>행동 확정</button>':selected.length?'<p class="action-error">선택한 카드로 가능한 행동이 없습니다.</p>':'')+(tidy?'<button id="tidy">카드 정비 · 2장 뽑기</button>':'')+'</div>';
+ $("#actions").innerHTML='<div class="actions">'+(v.phase==="TIDY"?'<p class="status">버릴 카드 2장을 선택하세요.</p>':'<small>'+(selected.length?selected.length+"장 선택"+(two&&selected.length===1?" · 두 번째 카드도 선택 가능":""):"손패를 탭해 행동을 선택하세요.")+'</small>')+(moves.length?'<label for="move">행동 선택</label><select id="move"><option value="">선택하세요</option>'+moves.map((m,i)=>'<option value="'+i+'">'+esc(names[m.type]+(targetLabel(m)!==names[m.type]?" · "+targetLabel(m):""))+'</option>').join("")+'</select><button id="confirm" class="primary" disabled>행동 확정</button>':selected.length?'<p class="action-error">선택한 카드로 가능한 행동이 없습니다.</p>':'')+(tidy?'<button id="tidy">카드 정비 · '+Math.min(2,v.deckCount)+'장 뽑기</button>':'')+'</div>';
  if($("#move")){$("#move").onchange=()=>$("#confirm").disabled=$("#move").value==="";$("#confirm").onclick=()=>{const m=moves[Number($("#move").value)];if(m){$("#confirm").disabled=true;send("move",{move:m});}};}
  if($("#tidy"))$("#tidy").onclick=()=>send("move",{move:tidy});
 }
-function updateTimer(){const el=$("#timer");if(el&&v&&["PLAY","TIDY"].includes(v.phase))el.textContent=solo?"":Math.max(0,Math.ceil((v.deadline-Date.now())/1000))+"초";}
+function updateTimer(){const el=$("#timer");if(el&&v&&["PLAY","TIDY","TIE"].includes(v.phase))el.textContent=solo?"":Math.max(0,Math.ceil((v.deadline-Date.now())/1000))+"초";}
 setInterval(updateTimer,500);
 if(!profile)location.replace("/?next="+encodeURIComponent(location.pathname+location.search));else if(code)connect(code,false);else home();
+
 
 
