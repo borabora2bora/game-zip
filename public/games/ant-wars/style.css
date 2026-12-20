@@ -65,3 +65,24 @@ body.zip-ant:has(.zip-landing){color-scheme:light;--zip-bg:#6e9b65;--zip-dark:#2
 .back-emblem{font-size:13px;line-height:1}
 @media(min-width:650px){.hand{grid-template-columns:repeat(5,minmax(0,1fr));justify-content:start}.market{grid-template-columns:repeat(4,minmax(0,1fr))}.wallet-item{width:54px}}
 @media(max-width:350px){.stock-title{flex-direction:column;align-items:flex-start}.listing-label{font-size:10px}.listing-label strong{font-size:12px}.hand{gap:7px}}
+
+
+/* Keep multiple listings of the same company together on one horizontal shelf. */
+.stock-group[data-listings="2"],.stock-group[data-listings="3"]{grid-column:1/-1}
+.stock-group .listing-list{display:grid;grid-template-columns:repeat(var(--listing-count,1),minmax(0,1fr));gap:8px;align-items:stretch}
+.stock-group[data-listings="2"] .listing-list{max-width:280px;margin:0 auto}
+.stock-group[data-listings="3"] .listing-list{max-width:420px;margin:0 auto}
+.stock-group[data-listings="2"] .listing,.stock-group[data-listings="3"] .listing{min-width:0;border:0;background:transparent;border-radius:0;padding:4px 2px 7px}
+.stock-group[data-listings="2"] .listing+.listing,.stock-group[data-listings="3"] .listing+.listing{border-left:1px dashed #54705b}
+.stock-group[data-listings="2"] .listing-label,.stock-group[data-listings="3"] .listing-label{flex-direction:column;gap:2px;min-height:32px;text-align:center;white-space:nowrap;justify-content:center}
+.stock-group[data-listings="2"] .listing-label span,.stock-group[data-listings="3"] .listing-label span{font-size:11px}
+.stock-group[data-listings="2"] .stock-title,.stock-group[data-listings="3"] .stock-title{flex-direction:row;align-items:center}
+.stock-group[data-listings="2"] .card-stack,.stock-group[data-listings="3"] .card-stack{--fund-row:24px;width:min(100%,106px)}
+.stock-group[data-listings="2"] .rise-pile,.stock-group[data-listings="3"] .rise-pile{display:flex;min-height:calc(var(--up-slots,0)*var(--fund-row));justify-content:flex-end}
+.stock-group[data-listings="2"] .fund-tab,.stock-group[data-listings="3"] .fund-tab{height:var(--fund-row);min-height:var(--fund-row);flex:none;font-size:12px;line-height:1;padding:3px 10px;white-space:nowrap}
+.stock-group[data-listings="2"] .fund-tab+.fund-tab,.stock-group[data-listings="3"] .fund-tab+.fund-tab{margin-top:0}
+.stock-group[data-listings="2"] .stock-name,.stock-group[data-listings="3"] .stock-name{font-size:clamp(13px,4vw,19px)}
+.stock-group[data-listings="2"] .fund-tab-index,.stock-group[data-listings="3"] .fund-tab-index{left:3px;font-size:8px}
+.stock-group[data-listings="2"] .hidden-mark,.stock-group[data-listings="3"] .hidden-mark{right:3px;font-size:9px}
+@media(min-width:650px){.stock-group[data-listings="2"]{grid-column:span 2}.stock-group[data-listings="3"]{grid-column:span 3}}
+@media(max-width:350px){.stock-group .listing-list{gap:4px}.stock-group[data-listings="3"] .listing-label span{font-size:10px}.stock-group[data-listings="3"] .fund-tab{font-size:11px;padding:3px 8px}.stock-group[data-listings="3"] .private-value{font-size:8px}}

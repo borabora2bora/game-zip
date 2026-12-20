@@ -99,7 +99,7 @@ function listing(l,n){
  return '<div class="listing"><div class="listing-label"><span>상장 카드 '+(n+1)+'</span><strong class="'+tone(l.price)+'">'+signed(l.price)+'</strong></div><div class="card-stack"><div class="fund-pile rise-pile">'+l.up.map((c,i)=>fund(c,"up",i)).join("")+'</div><div class="stock-face market-face">'+stockFace(l.stock)+'</div><div class="fund-pile fall-pile">'+l.down.map((c,i)=>fund(c,"down",i)).join("")+'</div></div></div>';
 }
 function market(){
- return '<section class="panel market-panel"><div class="row market-heading"><h2>공유홀 · 주식 시장</h2><small>'+(v.phase==="END"?"최종 주가":"공개 카드 기준 주가")+'</small></div><div class="market">'+STOCKS.map((name,i)=>{const ls=v.market.filter(l=>l.stock===i);return '<div class="stock-group"><div class="stock-title"><strong>'+name+'</strong><span class="price '+tone(v.values[i])+'">총 '+signed(v.values[i])+'</span></div><small class="listed-count">'+ls.length+'/3 상장</small>'+(ls.length?'<div class="listing-list">'+ls.map(listing).join("")+'</div>':'<div class="empty-listing">미상장</div>')+'</div>';}).join("")+'</div></section>';
+ return '<section class="panel market-panel"><div class="row market-heading"><h2>공유홀 · 주식 시장</h2><small>'+(v.phase==="END"?"최종 주가":"공개 카드 기준 주가")+'</small></div><div class="market">'+STOCKS.map((name,i)=>{const ls=v.market.filter(l=>l.stock===i),count=ls.length,upSlots=Math.max(0,...ls.map(l=>l.up.length));return '<div class="stock-group" data-listings="'+count+'" style="--listing-count:'+Math.max(1,count)+';--up-slots:'+upSlots+'"><div class="stock-title"><strong>'+name+'</strong><span class="price '+tone(v.values[i])+'">총 '+signed(v.values[i])+'</span></div><small class="listed-count">'+ls.length+'/3 상장</small>'+(ls.length?'<div class="listing-list">'+ls.map(listing).join("")+'</div>':'<div class="empty-listing">미상장</div>')+'</div>';}).join("")+'</div></section>';
 }
 function walletFace(c,i){
  const known=c.stock!==undefined||c.known!==undefined,stock=c.stock??c.known;
@@ -132,4 +132,5 @@ function renderActions(mine){
 function updateTimer(){const el=$("#timer");if(el&&v&&["PLAY","TIDY"].includes(v.phase))el.textContent=solo?"":Math.max(0,Math.ceil((v.deadline-Date.now())/1000))+"초";}
 setInterval(updateTimer,500);
 if(!profile)location.replace("/?next="+encodeURIComponent(location.pathname+location.search));else if(code)connect(code,false);else home();
+
 
