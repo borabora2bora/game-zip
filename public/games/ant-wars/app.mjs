@@ -50,7 +50,7 @@ function open(){
   pending=false;if($("#connection"))$("#connection").textContent="재연결 중…";retryTimer=setTimeout(open,Math.min(4000,500*2**(attempt-1)));
  };
 }
-function receive(value){if(!value)return;v=value;pending=false;if(lastVersion!==v.version){selected=[];lastVersion=v.version;}render();}
+function receive(value){if(!value)return;v=value;pending=false;if(lastVersion!==v.version||(v.phase==="TIDY"&&selected.length===2)){selected=[];lastVersion=v.version;}render();}
 function send(type,extra={}){
  if(solo){if(type==="move"&&act(state,"me",extra.move)){receive(view(state,"me"));scheduleBot();}return;}
  if(pending||socket?.readyState!==WebSocket.OPEN)return;pending=true;socket.send(JSON.stringify({type,version:v.version,...extra}));
@@ -83,12 +83,14 @@ function stockFace(stock){
  return '<span class="stock-band" style="--stock:'+colors[stock]+'">'+LABELS[stock]+'</span><strong class="stock-name">'+stockLines[stock].map(line=>"<span>"+line+"</span>").join("")+'</strong>';
 }
 function card(c){
- const sel=selected.includes(c.id),active=v.current===v.me.id&&v.phase!=="END";
+ const sel=selected.includes(c.id),tidying=v.phase==="TIDY";
+ const discardable=!tidying||sel||v.moves.some(m=>m.type==="discard"&&m.cards.includes(c.id)&&selected.every(id=>m.cards.includes(id)));
+ const active=v.current===v.me.id&&v.phase!=="END"&&!pending&&discardable;
  let inside="",cl="",label="";
  if(c.kind==="stock"){cl="stock";inside=stockFace(c.stock);label=STOCKS[c.stock]+" 종목 카드";}
  if(c.kind==="fund"){cl="fund";inside='<span class="rise">▲ +'+c.value+'</span><strong class="fund-number">'+c.value+'</strong><span class="fall">▼ −'+c.value+'</span>';label="자금 "+c.value;}
  if(c.kind==="peek"||c.kind==="audit"){cl="special";const peek=c.kind==="peek";label=peek?"돋보기":"감사";inside='<span class="special-symbol '+(peek?"magnifier":"audit-symbol")+'" aria-hidden="true"></span><strong>'+label+'</strong><small>'+(peek?"비공개 확인":"상장폐지")+'</small>';}
- return '<button class="card '+cl+(sel?" selected":"")+'" data-card="'+esc(c.id)+'" aria-label="'+esc(label)+'" aria-pressed="'+sel+'" '+(!active?"disabled":"")+'>'+inside+'</button>';
+ return '<button class="card '+cl+(sel?" selected":"")+(!discardable?" not-discardable":"")+'" data-card="'+esc(c.id)+'" aria-label="'+esc(label)+'" aria-pressed="'+sel+'" '+(!active?"disabled":"")+'>'+inside+'</button>';
 }
 function fund(c,side,i){
  const up=side==="up",symbol=up?"▲ +":"▼ −",hidden=c.hidden&&c.value===undefined,known=hidden&&c.known!==undefined;
@@ -115,12 +117,15 @@ function render(){
  $("#leave").onclick=leave;if($("#new"))$("#new").onclick=()=>location.href=location.pathname;
  $("#peeks").onclick=()=>{$("#note-list").innerHTML=v.me.notes.map(n=>'<div class="logline">'+n.turn+'턴 · '+esc(n.label)+'<br><b>'+(n.kind==="stock"?STOCKS[n.stock]:n.value)+'</b></div>').join("")||'<p>확인한 카드가 없습니다.</p>';$("#notes").showModal();};
  $("#logs").onclick=()=>{$("#history-list").innerHTML=[...v.log].reverse().map(l=>'<div class="logline">'+l.turn+'턴 · '+esc(l.player)+'<br>'+esc(l.message)+'</div>').join("")||'<p>아직 기록이 없습니다.</p>';$("#history").showModal();};
- document.querySelectorAll("[data-card]").forEach(b=>b.onclick=()=>{const id=b.dataset.card;selected=selected.includes(id)?selected.filter(x=>x!==id):selected.length<2?[...selected,id]:[id];render();});
+ document.querySelectorAll("[data-card]").forEach(b=>b.onclick=()=>{if(pending)return;const id=b.dataset.card;selected=selected.includes(id)?selected.filter(x=>x!==id):selected.length<2?[...selected,id]:[id];
+  if(v.phase==="TIDY"&&selected.length===2){const discard=v.moves.find(m=>m.type==="discard"&&m.cards.length===2&&m.cards.every(c=>selected.includes(c)));if(discard){send("move",{move:discard});if(!solo){if(!pending)selected=selected.slice(0,1);render();}return;}}
+  render();});
  if($("#actions"))renderActions(mine);
  updateTimer();
 }
 function renderActions(mine){
  if(!mine){$("#actions").innerHTML='<small>다른 플레이어의 행동을 기다리는 중…</small>';return;}
+ if(v.phase==="TIDY"){$("#actions").innerHTML='<div class="actions"><p class="status">'+(pending?"선택한 카드 2장을 버리는 중…":"버릴 카드 "+selected.length+"/2장 선택 · 두 번째 카드 선택 시 바로 버려요.")+'</p></div>';return;}
  const sameCards=m=>m.cards.length===selected.length&&m.cards.every(id=>selected.includes(id));
  const moves=v.moves.filter(sameCards).filter(m=>m.cards.length>0||m.type==="pass");
  const tidy=v.moves.find(m=>m.type==="tidy");

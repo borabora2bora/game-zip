@@ -86,3 +86,6 @@ body.zip-ant:has(.zip-landing){color-scheme:light;--zip-bg:#6e9b65;--zip-dark:#2
 .stock-group[data-listings="2"] .hidden-mark,.stock-group[data-listings="3"] .hidden-mark{right:3px;font-size:9px}
 @media(min-width:650px){.stock-group[data-listings="2"]{grid-column:span 2}.stock-group[data-listings="3"]{grid-column:span 3}}
 @media(max-width:350px){.stock-group .listing-list{gap:4px}.stock-group[data-listings="3"] .listing-label span{font-size:10px}.stock-group[data-listings="3"] .fund-tab{font-size:11px;padding:3px 8px}.stock-group[data-listings="3"] .private-value{font-size:8px}}
+
+/* Card maintenance only: impossible discard choices are visibly disabled. */
+.card.not-discardable:disabled{opacity:.38;filter:saturate(.5);cursor:not-allowed}
