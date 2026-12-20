@@ -1,0 +1,118 @@
+import {landing} from "/shared/landing.mjs?v=6";
+import {getProfile} from "/shared/profile.mjs?v=1";
+import {isRoomCode,randomRoomCode} from "/shared/room-code.mjs?v=1";
+import {STOCKS,LABELS,create,player,start,act,advance,view} from "./engine.mjs?v=1";
+const $=s=>document.querySelector(s),root=$("#app"),profile=getProfile();
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const signed=n=>n>0?"+"+n:String(n),tone=n=>n>0?"up":n<0?"down":"muted";
+const colors=["#d59046","#92a24b","#c95355","#577ec9"];
+const names={list:"상장",wallet:"지갑 등록",fund:"주가 조작",peek:"돋보기",auditWallet:"감사 (지갑)",auditMarket:"감사 (시장)",average:"물타기",discard:"정비 카드 버리기",tidy:"카드 정비",fallback:"카드 버리기",pass:"패스"};
+let code=(new URLSearchParams(location.search).get("room")||"").toUpperCase();
+if(!isRoomCode(code,false))code="";
+let capacity=3,solo=false,state=null,v=null,socket=null,token,creating=false,stopped=true,attempt=0,collisions=0,retryTimer,botTimer,selected=[],lastVersion=-1,pending=false;
+const freshToken=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");
+$("#rules").onclick=()=>$("#guide").showModal();
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+function home(message=""){
+ stopped=true;clearTimeout(botTimer);clearTimeout(retryTimer);pending=false;v=null;lastVersion=-1;selected=[];
+ root.innerHTML=landing({title:"ANT",accent:"WARS",description:"내 주식은 몰래 띄우고, 망한 주식은 떠넘겨라!",meta:"3~4인 전략 게임 · 약 20분 · 49장",art:'<img src="/shared/ant-cover.png" alt="주가 차트와 개미 픽셀 아트">',code,message});
+ $("#join").onclick=()=>{$("#invite").hidden=!$("#invite").hidden;if(!$("#invite").hidden)$("#code").focus();};
+ $("#create").onclick=()=>choose(false);$("#practice").onclick=()=>choose(true);
+ $(".zip-actions").onsubmit=e=>{e.preventDefault();const c=$("#code").value.trim().toUpperCase();if(!isRoomCode(c,false)){$(".zip-error").textContent="영문과 숫자가 섞인 4자리 코드를 입력해 주세요.";return;}connect(c,false);};
+}
+function choose(practice){const d=$("#capacity-dialog");$("#capacity-form").onsubmit=e=>{e.preventDefault();capacity=Number($("#capacity").value);d.close();if(practice)practiceGame();else connect(randomRoomCode(),true);};d.showModal();}
+function practiceGame(){
+ solo=true;stopped=false;code="";history.replaceState(null,"",location.pathname);
+ state=create(player("me",profile.nickname),capacity);state.players[0].ready=true;
+ while(state.players.length<capacity)state.players.push(player("bot-"+state.players.length,"개미봇 "+state.players.length,true));
+ start(state);receive(view(state,"me"));scheduleBot();
+}
+function scheduleBot(){clearTimeout(botTimer);if(!solo||stopped||!["PLAY","TIDY"].includes(state.phase))return;if(state.players[state.current].bot)botTimer=setTimeout(()=>{advance(state,Date.now(),true);receive(view(state,"me"));scheduleBot();},450);}
+function connect(c,make){
+ clearTimeout(retryTimer);clearTimeout(botTimer);solo=false;stopped=false;code=c;creating=make;attempt=0;collisions=0;
+ token=make?freshToken():localStorage.getItem("ant-token-"+code);if(!/^[a-f0-9]{64}$/.test(token||""))token=freshToken();
+ root.innerHTML='<p class="panel">게임 서버 연결 중…</p>';open();
+}
+function open(){
+ if(stopped)return;
+ const ws=socket=new WebSocket((location.protocol==="https:"?"wss:":"ws:")+"//"+location.host+"/api/ant-wars/"+code);
+ const timeout=setTimeout(()=>ws.close(),10000);
+ ws.onopen=()=>ws.send(JSON.stringify({type:"hello",token,name:profile.nickname,create:creating,capacity}));
+ ws.onmessage=e=>{if(ws!==socket)return;let m;try{m=JSON.parse(e.data)}catch{return;}
+  if(m.type==="error"&&creating&&m.message==="방 코드가 중복됐어요. 다시 만들어 주세요."&&++collisions<=5){clearTimeout(timeout);ws.close();code=randomRoomCode();token=freshToken();attempt=0;open();return;}
+  if(m.type==="error"||m.type==="closed"){stopped=true;clearTimeout(timeout);ws.close();home(m.message||"방이 종료되었어요.");return;}
+  if(m.type==="left"){stopped=true;ws.close();return;}
+  if(m.type!=="view")return;clearTimeout(timeout);creating=false;attempt=0;localStorage.setItem("ant-token-"+code,token);history.replaceState(null,"","?room="+code);receive(m.view);
+ };
+ ws.onclose=e=>{clearTimeout(timeout);if(stopped||ws!==socket)return;
+  if(e.code===4001||++attempt>5){home("연결이 종료되었어요. 다시 접속해 주세요.");return;}
+  pending=false;if($("#connection"))$("#connection").textContent="재연결 중…";retryTimer=setTimeout(open,Math.min(4000,500*2**(attempt-1)));
+ };
+}
+function receive(value){if(!value)return;v=value;pending=false;if(lastVersion!==v.version){selected=[];lastVersion=v.version;}render();}
+function send(type,extra={}){
+ if(solo){if(type==="move"&&act(state,"me",extra.move)){receive(view(state,"me"));scheduleBot();}return;}
+ if(pending||socket?.readyState!==WebSocket.OPEN)return;pending=true;socket.send(JSON.stringify({type,version:v.version,...extra}));
+}
+function leave(){
+ if(v&&["PLAY","TIDY"].includes(v.phase)&&!confirm("게임에서 나갈까요? 온라인 방은 초대 링크로 다시 접속할 수 있어요."))return;
+ stopped=true;clearTimeout(botTimer);clearTimeout(retryTimer);
+ if(!solo&&socket?.readyState===WebSocket.OPEN){socket.send(JSON.stringify({type:"leave"}));socket.close();}
+ location.href=location.pathname;
+}
+const playerName=id=>v.players.find(p=>p.id===id)?.name||"";
+function lobby(){
+ const me=v.players.find(p=>p.id===v.me.id),host=v.host===me.id;
+ root.innerHTML='<section class="lobby"><h1>ANT WARS</h1><section class="panel"><div class="row"><h2>초대 코드</h2><span class="badge">'+v.players.length+'/'+v.capacity+'명</span></div><div class="code">'+esc(code)+'</div><button class="full" id="copy">초대 링크 복사</button>'+v.players.map(p=>'<div class="seat row"><span class="name">'+esc(p.name)+(p.id===me.id?' (나)':'')+(p.id===v.host?' · 방장':'')+'</span><small>'+(p.ready?'준비 완료':'대기 중')+'</small>'+(host&&p.bot?'<button data-drop="'+esc(p.id)+'">빼기</button>':'')+'</div>').join("")+'<button class="primary full" id="ready">'+(me.ready?"준비 취소":"준비 완료")+'</button>'+(host?'<button class="full" id="bots">빈자리 봇 채우기</button><label for="starter">시작 플레이어 (가장 최근 주식을 산 사람)</label><select id="starter"><option value="">무작위</option>'+v.players.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("")+'</select><button class="primary full" id="start" '+(v.players.length!==v.capacity||!v.players.every(p=>p.ready)?"disabled":"")+'>게임 시작</button>':'')+'<button class="full" id="leave">나가기</button><p id="connection" role="status"></p></section></section>';
+ $("#copy").onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$("#copy").textContent="복사 완료";}catch{prompt("초대 링크",location.href);}};
+ $("#ready").onclick=()=>send("ready");if($("#bots"))$("#bots").onclick=()=>send("bots");if($("#start"))$("#start").onclick=()=>send("start",{starter:$("#starter").value});$("#leave").onclick=leave;
+ document.querySelectorAll("[data-drop]").forEach(b=>b.onclick=()=>send("drop",{id:b.dataset.drop}));
+}
+function listingName(id){const l=v.market.find(l=>l.id===id);return l?STOCKS[l.stock]+" #"+(v.market.filter(x=>x.stock===l.stock).indexOf(l)+1):"";}
+function targetLabel(m){
+ if(m.type==="wallet")return playerName(m.target)+" 지갑";
+ if(["fund","average","auditMarket"].includes(m.type))return listingName(m.target)+(m.type==="fund"?" · "+(m.side==="up"?"상승":"하락")+" · "+(m.hidden?"비공개":"공개"):"");
+ if(["peek","auditWallet"].includes(m.type)){
+  for(const p of v.players){const i=p.wallet.findIndex(c=>c.id===m.target);if(i>=0)return p.name+" 지갑 "+(i+1)+"번";}
+  for(const l of v.market)for(const side of ["up","down"]){const i=l[side].findIndex(c=>c.id===m.target);if(i>=0)return listingName(l.id)+" · "+(side==="up"?"상승":"하락")+" "+(i+1)+"번";}
+ }
+ return names[m.type];
+}
+function card(c){
+ const sel=selected.includes(c.id),active=v.current===v.me.id&&v.phase!=="END";
+ let inside="",cl="";
+ if(c.kind==="stock"){cl="stock";inside='<small>'+LABELS[c.stock]+'</small><strong>'+STOCKS[c.stock]+'</strong><small>종목</small>';}
+ if(c.kind==="fund"){cl="fund";inside='<span class="rise">▲ +'+c.value+'</span><strong>'+c.value+'</strong><span class="fall">▼ −'+c.value+'</span>';}
+ if(c.kind==="peek"||c.kind==="audit"){cl="special";inside='<small>특수 카드</small><strong>'+(c.kind==="peek"?"돋보기":"감사")+'</strong><small>'+(c.kind==="peek"?"비공개 확인":"상장폐지")+'</small>';}
+ return '<button class="card '+cl+(sel?" selected":"")+'" style="--stock:'+colors[c.stock]+'" data-card="'+esc(c.id)+'" aria-pressed="'+sel+'" '+(!active?"disabled":"")+'>'+inside+'</button>';
+}
+const fund=(c,side)=>'<span class="fund '+side+'" title="'+(c.hidden?"비공개 자금":"공개 자금")+'">'+(side==="up"?"+":"−")+(c.value??(c.known!==undefined?"? ("+c.known+")":"?"))+'</span>';
+function market(){
+ return '<section class="panel"><div class="row"><h2>공유홀 · 주식 시장</h2><small>'+(v.phase==="END"?"최종 주가":"공개 카드 기준 주가")+'</small></div><div class="market">'+STOCKS.map((name,i)=>{const ls=v.market.filter(l=>l.stock===i);return '<div class="stock-group"><div class="stock-title"><strong>'+name+'</strong><span class="price '+tone(v.values[i])+'">'+signed(v.values[i])+'</span></div><small>'+ls.length+'/3 상장</small>'+ls.map((l,n)=>'<div class="listing"><div class="funds">'+(l.up.map(c=>fund(c,"up")).join("")||'<small>▲ 없음</small>')+'</div><div class="row listing-title"><b>#'+(n+1)+'</b><b class="'+tone(l.price)+'">'+signed(l.price)+'</b></div><div class="funds">'+(l.down.map(c=>fund(c,"down")).join("")||'<small>▼ 없음</small>')+'</div></div>').join("")+'</div>';}).join("")+'</div></section>';
+}
+function wallets(){return '<section class="panel"><div class="row"><h2>플레이어 지갑</h2><small>종목은 비공개</small></div><div class="wallets">'+v.players.map(p=>'<div class="seat '+(p.id===v.current?"current":"")+'"><div class="row"><span class="name">'+esc(p.name)+(p.id===v.me.id?" (나)":"")+'</span>'+(p.id===v.current?'<span class="badge">차례</span>':'')+'</div><small>손패 '+p.handCount+' · 지갑 '+p.wallet.length+'</small><div class="wallet">'+p.wallet.map((c,i)=>'<span class="wallet-card '+(c.stock!==undefined||c.known!==undefined?"known":"")+'">'+(c.stock!==undefined?STOCKS[c.stock]:c.known!==undefined?"🔒 "+STOCKS[c.known]:"▧ "+(i+1))+'</span>').join("")+'</div></div>').join("")+'</div></section>';}
+function results(){return '<section class="panel"><h2>최종 순위</h2><div class="result">'+v.score.ranked.map(p=>'<div class="seat"><div class="row"><span class="rank">'+p.rank+'위 · '+esc(p.name)+'</span><strong class="'+tone(p.points)+'">'+signed(p.points)+'점</strong></div><small>종목 '+p.kinds+'종 · 손패 숫자 합 '+p.handSum+'</small><div class="wallet">'+p.wallet.map(c=>'<span class="wallet-card known">'+STOCKS[c.stock]+' '+signed(c.price)+'</span>').join("")+'</div></div>').join("")+'</div><button id="new" class="primary full">처음으로</button></section>';}
+function render(){
+ if(v.phase==="LOBBY"){lobby();return;}
+ const mine=v.current===v.me.id&&v.phase!=="END";
+ root.innerHTML='<div class="gamebar row"><div><b>ANT WARS</b><div class="section-label">'+(solo?"연습 모드":esc(code))+' · '+v.turn+'턴 · 더미 '+v.deckCount+'장</div></div><div><span class="status" id="timer"></span> <button id="leave">나가기</button></div></div>'+(v.phase==="END"?results():'<div class="panel row"><span class="status">'+(mine?"내 차례입니다":esc(playerName(v.current))+" 차례")+'</span><small>'+(v.finishing?"마지막 바퀴":v.phase==="TIDY"?"버릴 카드 2장 선택":"행동은 한 번")+'</small></div>')+market()+wallets()+(v.phase!=="END"?'<section class="panel"><div class="row"><h2>내 손패</h2><small>'+v.me.hand.length+'장</small></div><div class="hand">'+v.me.hand.map(card).join("")+'</div><div id="actions"></div></section>':'')+'<div class="row"><button id="peeks">돋보기 기록 ('+v.me.notes.length+')</button><button id="logs">시장 기록</button></div><p id="connection" role="status"></p>';
+ $("#leave").onclick=leave;if($("#new"))$("#new").onclick=()=>location.href=location.pathname;
+ $("#peeks").onclick=()=>{$("#note-list").innerHTML=v.me.notes.map(n=>'<div class="logline">'+n.turn+'턴 · '+esc(n.label)+'<br><b>'+(n.kind==="stock"?STOCKS[n.stock]:n.value)+'</b></div>').join("")||'<p>확인한 카드가 없습니다.</p>';$("#notes").showModal();};
+ $("#logs").onclick=()=>{$("#history-list").innerHTML=[...v.log].reverse().map(l=>'<div class="logline">'+l.turn+'턴 · '+esc(l.player)+'<br>'+esc(l.message)+'</div>').join("")||'<p>아직 기록이 없습니다.</p>';$("#history").showModal();};
+ document.querySelectorAll("[data-card]").forEach(b=>b.onclick=()=>{const id=b.dataset.card;selected=selected.includes(id)?selected.filter(x=>x!==id):selected.length<2?[...selected,id]:[id];render();});
+ if($("#actions"))renderActions(mine);
+ updateTimer();
+}
+function renderActions(mine){
+ if(!mine){$("#actions").innerHTML='<small>다른 플레이어의 행동을 기다리는 중…</small>';return;}
+ const sameCards=m=>m.cards.length===selected.length&&m.cards.every(id=>selected.includes(id));
+ const moves=v.moves.filter(sameCards).filter(m=>m.cards.length>0||m.type==="pass");
+ const tidy=v.moves.find(m=>m.type==="tidy");
+ const two=v.moves.some(m=>m.cards.length===2&&selected.every(id=>m.cards.includes(id)));
+ $("#actions").innerHTML='<div class="actions">'+(v.phase==="TIDY"?'<p class="status">버릴 카드 2장을 선택하세요.</p>':'<small>'+(selected.length?selected.length+"장 선택"+(two&&selected.length===1?" · 두 번째 카드도 선택 가능":""):"손패를 탭해 행동을 선택하세요.")+'</small>')+(moves.length?'<label for="move">행동 선택</label><select id="move"><option value="">선택하세요</option>'+moves.map((m,i)=>'<option value="'+i+'">'+esc(names[m.type]+(targetLabel(m)!==names[m.type]?" · "+targetLabel(m):""))+'</option>').join("")+'</select><button id="confirm" class="primary" disabled>행동 확정</button>':selected.length?'<p class="action-error">선택한 카드로 가능한 행동이 없습니다.</p>':'')+(tidy?'<button id="tidy">카드 정비 · 2장 뽑기</button>':'')+'</div>';
+ if($("#move")){$("#move").onchange=()=>$("#confirm").disabled=$("#move").value==="";$("#confirm").onclick=()=>{const m=moves[Number($("#move").value)];if(m){$("#confirm").disabled=true;send("move",{move:m});}};}
+ if($("#tidy"))$("#tidy").onclick=()=>send("move",{move:tidy});
+}
+function updateTimer(){const el=$("#timer");if(el&&v&&["PLAY","TIDY"].includes(v.phase))el.textContent=solo?"":Math.max(0,Math.ceil((v.deadline-Date.now())/1000))+"초";}
+setInterval(updateTimer,500);
+if(!profile)location.replace("/?next="+encodeURIComponent(location.pathname+location.search));else if(code)connect(code,false);else home();

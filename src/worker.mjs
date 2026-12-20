@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { isRoomCode } from "../public/shared/room-code.mjs";
 import { room, act, view } from "../public/games/odd-fish/game.mjs";
+export { AntRoom } from "./ant-room.mjs";
 export { TipRoom } from "./tip-room.mjs";
 const TTL = 24 * 60 * 60 * 1000;
 const valid = b => typeof b === "string" && /^\d{4}$/.test(b) && +b.slice(0,2)>=1 && +b.slice(0,2)<=12 && +b.slice(2)>=1 && +b.slice(2)<=new Date(2000,+b.slice(0,2),0).getDate();
@@ -19,6 +20,12 @@ export default { async fetch(request, env) {
     if(request.headers.get("Upgrade")?.toLowerCase()!=="websocket")return new Response("WebSocket required",{status:426});
     if(request.headers.get("Origin")!==url.origin)return new Response("Forbidden",{status:403});
     return env.TIP_ROOMS.get(env.TIP_ROOMS.idFromName(tip[1])).fetch(request);
+  }
+  const ant = /^\/api\/ant-wars\/([A-HJ-NP-Z2-9]{4})$/.exec(url.pathname);
+  if(ant && isRoomCode(ant[1],false)){
+    if(request.headers.get("Upgrade")?.toLowerCase()!=="websocket")return new Response("WebSocket required",{status:426});
+    if(request.headers.get("Origin")!==url.origin)return new Response("Forbidden",{status:403});
+    return env.ANT_ROOMS.get(env.ANT_ROOMS.idFromName(ant[1])).fetch(request);
   }
   if (url.pathname.startsWith("/api/")) return new Response("Not found",{status:404});
   return env.ASSETS.fetch(request);
@@ -86,3 +93,4 @@ export class OddRoom extends DurableObject {
   webSocketError(ws){try{ws.close(1011,"Connection error")}catch{}}
   alarm(){const run=this.queue.then(async()=>{const alarm=await this.ctx.storage.getAlarm();if(alarm&&alarm>Date.now())return;await this.ctx.storage.deleteAll();for(const ws of this.ctx.getWebSockets()){json(ws,{type:"closed"});try{ws.close(1000,"Expired")}catch{}}});this.queue=run.catch(()=>{});return run;}
 }
+

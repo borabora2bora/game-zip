@@ -15,6 +15,10 @@
       {
         "name": "TIP_ROOMS",
         "class_name": "TipRoom"
+      },
+      {
+        "name": "ANT_ROOMS",
+        "class_name": "AntRoom"
       }
     ]
   },
@@ -29,6 +33,12 @@
       "tag": "tip-room-v1",
       "new_sqlite_classes": [
         "TipRoom"
+      ]
+    },
+    {
+      "tag": "ant-room-v1",
+      "new_sqlite_classes": [
+        "AntRoom"
       ]
     }
   ]

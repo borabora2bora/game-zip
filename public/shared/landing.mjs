@@ -1,6 +1,8 @@
 import {getProfile} from "./profile.mjs?v=1";
 const escape=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const glyphs={
+W:["11011","11011","11011","11011","11111","11111","01010"],
+R:["11110","11011","11011","11110","11100","11010","11011"],
 A:["01110","11011","11011","11111","11011","11011","11011"],
 D:["11110","11011","11011","11011","11011","11011","11110"],
 F:["11111","11000","11000","11110","11000","11000","11000"],
@@ -31,3 +33,4 @@ export function landing({title,accent,description,meta,art,code="",message=""}){
 const profile=getProfile();
 return '<section class="zip-landing"><div class="zip-hero"><h1 aria-label="'+escape(title+" "+accent)+'">'+pixelTitle(title,accent)+'</h1><p class="zip-tagline">✧ '+escape(description)+' ✧</p><div class="zip-art">'+art+'</div><p class="zip-meta">'+escape(meta)+'</p></div><form class="zip-actions"><p class="zip-error" role="alert">'+escape(message)+'</p><button type="button" class="zip-create" id="create">'+icon("create")+' 방 만들기</button><button type="button" class="zip-join" id="join">'+icon("join")+' 방 참가</button><div class="zip-invite" id="invite" '+(code?'':'hidden')+'><label for="code">초대 코드</label><input id="code" maxlength="'+(code.length===7?7:4)+'" placeholder="4자리 코드 (예: A7K2)" spellcheck="false" value="'+escape(code)+'" autocapitalize="characters" autocomplete="off"><button type="submit" id="go">방 참가하기 →</button></div><button type="button" class="zip-practice" id="practice">'+icon("practice")+' 혼자 연습하기</button></form></section>';
 }
+
