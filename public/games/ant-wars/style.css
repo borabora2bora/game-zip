@@ -7,3 +7,61 @@ main{max-width:840px;padding:0 12px 30px;margin:auto}h1,h2,h3,p{margin:0}h1{font
 dialog{max-width:min(94vw,560px);max-height:85svh;overflow:auto;background:#23362a;color:var(--ink);border:1px solid var(--edge);border-radius:12px;padding:18px}dialog::backdrop{background:#000a}dialog p,dialog ul{margin:12px 0}dialog .close{float:right;min-height:30px;padding:5px 9px}dialog h2{margin:5px 0 14px;color:var(--gold)}@media(min-width:650px){.market{grid-template-columns:repeat(4,1fr)}.wallets{grid-template-columns:repeat(4,1fr)}.hand{grid-template-columns:repeat(5,minmax(0,1fr))}}
 body.zip-ant:has(.zip-landing){color-scheme:light;--zip-bg:#6e9b65;--zip-dark:#263b29;--zip-mid:#507e42;--zip-light:#b9d69a;--zip-cream:#fff1cf;--zip-shadow:#385b38;--zip-edge:#92b976;background:linear-gradient(180deg,#729b64,#a7c78a 53%,#88ad73 54%,#bfd4a1)}
 .zip-hero .zip-art img{image-rendering:pixelated}.zip-ant .zip-hero h1{max-width:77%}.zip-ant:has(.zip-landing) header #rules{display:block}
+
+
+/* Physical cards: the same face is used in hand, on the market, and in revealed wallets. */
+:root{--paper:#faf7ef;--card-ink:#171b1d;--raise:#d91f3d;--lower:#2866ca;--card-border:#d1c8b4}
+.hand{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;justify-items:center;align-items:start;padding:4px 0 8px}
+.card,.stock-face,.card-back{position:relative;overflow:hidden;border-radius:9px;box-shadow:0 3px 0 #0005;isolation:isolate}
+.card{width:100%;max-width:124px;aspect-ratio:2/3;min-height:0;padding:0;border:1px solid var(--card-border);background:var(--paper);color:var(--card-ink);font-weight:900;display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;transition:transform .12s,outline-color .12s}
+.card:disabled{opacity:.9}
+.card.selected{outline:3px solid #f7c45b;outline-offset:3px;transform:translateY(-4px);border-color:#f7c45b;box-shadow:0 5px 0 #0005}
+.card.stock{border-top:1px solid var(--card-border)}
+.stock-face{width:100%;background:var(--paper);color:var(--card-ink);border:1px solid var(--card-border);display:flex;flex-direction:column;align-items:stretch;aspect-ratio:2/3}
+.stock-band{display:flex;align-items:center;justify-content:center;background:var(--stock);color:white;font-size:clamp(11px,3.2vw,15px);font-weight:900;min-height:22%;line-height:1;padding:6px 2px;letter-spacing:.06em}
+.stock-name,.card .stock-name{flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;font-size:clamp(15px,4.5vw,22px);line-height:1.12;font-weight:1000;letter-spacing:-.06em;padding:5px 1px}
+.card.fund{color:var(--card-ink);border:1px solid var(--card-border);background:var(--paper)}
+.card.fund .rise,.card.fund .fall{display:block;color:#fff;padding:6px 2px;text-align:center;font-size:clamp(12px,3.6vw,17px);line-height:1.15;letter-spacing:-.04em}
+.card.fund .rise{background:var(--raise)}.card.fund .fall{background:var(--lower)}
+.card.fund .fund-number{flex:1;display:grid;place-items:center;line-height:1;font-size:clamp(34px,11vw,52px);font-weight:1000;color:var(--card-ink);font-variant-numeric:tabular-nums}
+.card.special{display:flex;align-items:center;justify-content:center;gap:6px;padding:5px 2px;background:#17191e;border:2px solid #d4a549;color:#f2c86b}
+.card.special:before{content:"";position:absolute;inset:4px;border:1px solid #d4a54955;border-radius:5px;pointer-events:none}
+.card.special strong{font-size:clamp(18px,5.2vw,26px);line-height:1.1}
+.card.special small{color:#e1cda0;font-size:10px}
+.special-symbol{display:block;position:relative;width:29px;height:29px;margin:2px 0 5px;color:#f2c86b}
+.special-symbol.magnifier:before{content:"";display:block;width:20px;height:20px;border:3px solid currentColor;border-radius:50%}
+.special-symbol.magnifier:after{content:"";position:absolute;width:13px;height:4px;right:0;bottom:1px;background:currentColor;transform:rotate(45deg);border-radius:1px}
+.special-symbol.audit-symbol{border:2px solid currentColor;border-radius:4px;width:24px;height:30px}
+.special-symbol.audit-symbol:before{content:"";position:absolute;inset:5px 4px;background:repeating-linear-gradient(to bottom,currentColor 0 2px,transparent 2px 6px)}
+.special-symbol.audit-symbol:after{content:"";position:absolute;bottom:3px;right:-5px;width:13px;height:7px;border-left:3px solid currentColor;border-bottom:3px solid currentColor;transform:rotate(-45deg);background:#17191e}
+.market-heading{margin-bottom:10px}.market{gap:8px;align-items:start}.stock-group{padding:8px;background:#18281f;border-color:#3a5140}
+.stock-title{font-size:13px;gap:3px;line-height:1.2}.stock-title strong{min-width:0;letter-spacing:-.04em}.stock-title .price{font-size:13px;white-space:nowrap}
+.listed-count{font-size:11px;display:block;margin:4px 0}.listing-list{display:grid;gap:10px}
+.listing{margin:0;padding:8px 4px;background:#263b2d;border:1px solid #3e5542;border-radius:8px}
+.listing-label{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:11px;color:#e5e9dc;margin-bottom:8px;line-height:1.2}.listing-label strong{font-size:15px;white-space:nowrap}
+.card-stack{width:min(100%,106px);margin:auto;display:flex;flex-direction:column;align-items:stretch;padding:0 0 3px}
+.market-face{position:relative;z-index:1;box-shadow:0 3px 0 #0006;margin:0 auto;max-width:98px}
+.market-face .stock-name{font-size:clamp(15px,4vw,19px)}.market-face .stock-band{font-size:12px}
+.fund-pile{display:flex;flex-direction:column;align-items:stretch}
+.fund-pile:empty{display:none}
+.fund-tab{min-height:23px;display:flex;align-items:center;justify-content:center;position:relative;border:1px solid #ffffff30;border-radius:6px 6px 0 0;color:#fff;font-size:13px;line-height:1;padding:5px 10px;box-shadow:0 2px 0 #0005;font-weight:900}
+.rise-pile .fund-tab{background:var(--raise)}.fall-pile .fund-tab{background:var(--lower);border-radius:0 0 6px 6px}
+.fund-tab+.fund-tab{margin-top:-1px}.rise-pile{margin-bottom:-1px}.fall-pile{margin-top:-1px}
+.fund-tab-index{position:absolute;left:5px;font-size:9px;color:#fff9;font-variant-numeric:tabular-nums}
+.fund-tab.concealed{color:#fff;background:repeating-linear-gradient(135deg,#202328 0 5px,#34333a 5px 10px);border-color:#d2b775}
+.rise-pile .fund-tab.concealed{border-top:3px solid var(--raise)}.fall-pile .fund-tab.concealed{border-bottom:3px solid var(--lower)}
+.hidden-mark{position:absolute;right:5px;font-size:10px;color:#f3cf83}.private-value{font-size:10px;color:#f2c86b}
+.empty-listing{border:1px dashed #506650;border-radius:7px;color:#a6b6a8;text-align:center;padding:14px 4px;font-size:12px;margin-top:8px}
+.wallet{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px;align-items:flex-start}
+.wallet-item{width:48px;min-width:0;display:grid;gap:4px;justify-items:center;text-align:center}
+.wallet-item small{font-size:9px;line-height:1.15;white-space:normal}
+.wallet-item>strong{font-size:11px}
+.wallet-face{width:100%;aspect-ratio:2/3;border-radius:5px}
+.wallet-face .stock-band{font-size:9px;padding:3px 1px;letter-spacing:0}
+.wallet-face .stock-name{font-size:10px;line-height:1.1;padding:2px 0}
+.card-back{width:100%;aspect-ratio:2/3;color:#edca78;background:repeating-linear-gradient(135deg,#1e2324 0 6px,#292e2b 6px 12px);border:1px solid #bc9b5e;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;border-radius:5px}
+.card-back:before{content:"";position:absolute;inset:3px;border:1px solid #b79d5b80;border-radius:3px}
+.card-back strong{font-size:8px;text-align:center;line-height:1.1;letter-spacing:.03em}
+.back-emblem{font-size:13px;line-height:1}
+@media(min-width:650px){.hand{grid-template-columns:repeat(5,minmax(0,1fr));justify-content:start}.market{grid-template-columns:repeat(4,minmax(0,1fr))}.wallet-item{width:54px}}
+@media(max-width:350px){.stock-title{flex-direction:column;align-items:flex-start}.listing-label{font-size:10px}.listing-label strong{font-size:12px}.hand{gap:7px}}

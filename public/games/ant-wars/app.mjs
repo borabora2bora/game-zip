@@ -5,7 +5,8 @@ import {STOCKS,LABELS,create,player,start,act,advance,view} from "./engine.mjs?v
 const $=s=>document.querySelector(s),root=$("#app"),profile=getProfile();
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const signed=n=>n>0?"+"+n:String(n),tone=n=>n>0?"up":n<0?"down":"muted";
-const colors=["#d59046","#92a24b","#c95355","#577ec9"];
+const colors=["#e66b2d","#558748","#d81e3c","#3269ca"];
+const stockLines=[["불개미","증권"],["존버","식품"],["떡상","테크"],["투더문","항공"]];
 const names={list:"상장",wallet:"지갑 등록",fund:"주가 조작",peek:"돋보기",auditWallet:"감사 (지갑)",auditMarket:"감사 (시장)",average:"물타기",discard:"정비 카드 버리기",tidy:"카드 정비",fallback:"카드 버리기",pass:"패스"};
 let code=(new URLSearchParams(location.search).get("room")||"").toUpperCase();
 if(!isRoomCode(code,false))code="";
@@ -78,20 +79,35 @@ function targetLabel(m){
  }
  return names[m.type];
 }
+function stockFace(stock){
+ return '<span class="stock-band" style="--stock:'+colors[stock]+'">'+LABELS[stock]+'</span><strong class="stock-name">'+stockLines[stock].map(line=>"<span>"+line+"</span>").join("")+'</strong>';
+}
 function card(c){
  const sel=selected.includes(c.id),active=v.current===v.me.id&&v.phase!=="END";
- let inside="",cl="";
- if(c.kind==="stock"){cl="stock";inside='<small>'+LABELS[c.stock]+'</small><strong>'+STOCKS[c.stock]+'</strong><small>종목</small>';}
- if(c.kind==="fund"){cl="fund";inside='<span class="rise">▲ +'+c.value+'</span><strong>'+c.value+'</strong><span class="fall">▼ −'+c.value+'</span>';}
- if(c.kind==="peek"||c.kind==="audit"){cl="special";inside='<small>특수 카드</small><strong>'+(c.kind==="peek"?"돋보기":"감사")+'</strong><small>'+(c.kind==="peek"?"비공개 확인":"상장폐지")+'</small>';}
- return '<button class="card '+cl+(sel?" selected":"")+'" style="--stock:'+colors[c.stock]+'" data-card="'+esc(c.id)+'" aria-pressed="'+sel+'" '+(!active?"disabled":"")+'>'+inside+'</button>';
+ let inside="",cl="",label="";
+ if(c.kind==="stock"){cl="stock";inside=stockFace(c.stock);label=STOCKS[c.stock]+" 종목 카드";}
+ if(c.kind==="fund"){cl="fund";inside='<span class="rise">▲ +'+c.value+'</span><strong class="fund-number">'+c.value+'</strong><span class="fall">▼ −'+c.value+'</span>';label="자금 "+c.value;}
+ if(c.kind==="peek"||c.kind==="audit"){cl="special";const peek=c.kind==="peek";label=peek?"돋보기":"감사";inside='<span class="special-symbol '+(peek?"magnifier":"audit-symbol")+'" aria-hidden="true"></span><strong>'+label+'</strong><small>'+(peek?"비공개 확인":"상장폐지")+'</small>';}
+ return '<button class="card '+cl+(sel?" selected":"")+'" data-card="'+esc(c.id)+'" aria-label="'+esc(label)+'" aria-pressed="'+sel+'" '+(!active?"disabled":"")+'>'+inside+'</button>';
 }
-const fund=(c,side)=>'<span class="fund '+side+'" title="'+(c.hidden?"비공개 자금":"공개 자금")+'">'+(side==="up"?"+":"−")+(c.value??(c.known!==undefined?"? ("+c.known+")":"?"))+'</span>';
+function fund(c,side,i){
+ const up=side==="up",symbol=up?"▲ +":"▼ −",hidden=c.hidden&&c.value===undefined,known=hidden&&c.known!==undefined;
+ const value=hidden?(known?'? <span class="private-value">'+c.known+'</span>':'?'):c.value;
+ return '<div class="fund-tab '+side+(hidden?" concealed":"")+'" title="'+(hidden?(known?"비공개 자금 · 나만 확인":"비공개 자금"):"공개 자금")+'"><span class="fund-tab-index">'+(i+1)+'</span><b>'+symbol+value+'</b>'+(hidden?'<span class="hidden-mark" aria-label="비공개">▧</span>':'')+'</div>';
+}
+function listing(l,n){
+ return '<div class="listing"><div class="listing-label"><span>상장 카드 '+(n+1)+'</span><strong class="'+tone(l.price)+'">'+signed(l.price)+'</strong></div><div class="card-stack"><div class="fund-pile rise-pile">'+l.up.map((c,i)=>fund(c,"up",i)).join("")+'</div><div class="stock-face market-face">'+stockFace(l.stock)+'</div><div class="fund-pile fall-pile">'+l.down.map((c,i)=>fund(c,"down",i)).join("")+'</div></div></div>';
+}
 function market(){
- return '<section class="panel"><div class="row"><h2>공유홀 · 주식 시장</h2><small>'+(v.phase==="END"?"최종 주가":"공개 카드 기준 주가")+'</small></div><div class="market">'+STOCKS.map((name,i)=>{const ls=v.market.filter(l=>l.stock===i);return '<div class="stock-group"><div class="stock-title"><strong>'+name+'</strong><span class="price '+tone(v.values[i])+'">총 '+signed(v.values[i])+'</span></div><small>'+ls.length+'/3 상장</small>'+ls.map((l,n)=>'<div class="listing"><div class="funds">'+(l.up.map(c=>fund(c,"up")).join("")||'<small>▲ 없음</small>')+'</div><div class="row listing-title"><b>상장 카드 '+(n+1)+'</b><b class="'+tone(l.price)+'">'+signed(l.price)+'</b></div><div class="funds">'+(l.down.map(c=>fund(c,"down")).join("")||'<small>▼ 없음</small>')+'</div></div>').join("")+'</div>';}).join("")+'</div></section>';
+ return '<section class="panel market-panel"><div class="row market-heading"><h2>공유홀 · 주식 시장</h2><small>'+(v.phase==="END"?"최종 주가":"공개 카드 기준 주가")+'</small></div><div class="market">'+STOCKS.map((name,i)=>{const ls=v.market.filter(l=>l.stock===i);return '<div class="stock-group"><div class="stock-title"><strong>'+name+'</strong><span class="price '+tone(v.values[i])+'">총 '+signed(v.values[i])+'</span></div><small class="listed-count">'+ls.length+'/3 상장</small>'+(ls.length?'<div class="listing-list">'+ls.map(listing).join("")+'</div>':'<div class="empty-listing">미상장</div>')+'</div>';}).join("")+'</div></section>';
 }
-function wallets(){return '<section class="panel"><div class="row"><h2>플레이어 지갑</h2><small>종목은 비공개</small></div><div class="wallets">'+v.players.map(p=>'<div class="seat '+(p.id===v.current?"current":"")+'"><div class="row"><span class="name">'+esc(p.name)+(p.id===v.me.id?" (나)":"")+'</span>'+(p.id===v.current?'<span class="badge">차례</span>':'')+'</div><small>손패 '+p.handCount+' · 지갑 '+p.wallet.length+'</small><div class="wallet">'+p.wallet.map((c,i)=>'<span class="wallet-card '+(c.stock!==undefined||c.known!==undefined?"known":"")+'">'+(c.stock!==undefined?STOCKS[c.stock]:c.known!==undefined?"🔒 "+STOCKS[c.known]:"▧ "+(i+1))+'</span>').join("")+'</div></div>').join("")+'</div></section>';}
-function results(){return '<section class="panel"><h2>최종 순위</h2><div class="result">'+v.score.ranked.map(p=>'<div class="seat"><div class="row"><span class="rank">'+p.rank+'위 · '+esc(p.name)+'</span><strong class="'+tone(p.points)+'">'+signed(p.points)+'점</strong></div><small>종목 '+p.kinds+'종 · 손패 숫자 합 '+p.handSum+'</small><div class="wallet">'+p.wallet.map(c=>'<span class="wallet-card known">'+STOCKS[c.stock]+' '+signed(c.price)+'</span>').join("")+'</div></div>').join("")+'</div><button id="new" class="primary full">처음으로</button></section>';}
+function walletFace(c,i){
+ const known=c.stock!==undefined||c.known!==undefined,stock=c.stock??c.known;
+ if(known)return '<div class="wallet-item"><div class="stock-face wallet-face">'+stockFace(stock)+'</div><small>'+(c.stock!==undefined?"공개":"나만 확인")+' · '+(i+1)+'번</small></div>';
+ return '<div class="wallet-item"><div class="card-back" aria-label="비공개 종목 '+(i+1)+'번"><span class="back-emblem" aria-hidden="true">◆</span><strong>ANT<br>WARS</strong></div><small>'+ (i+1) +'번</small></div>';
+}
+function wallets(){return '<section class="panel"><div class="row"><h2>플레이어 지갑</h2><small>'+(v.phase==="END"?"종목 공개":"종목은 비공개")+'</small></div><div class="wallets">'+v.players.map(p=>'<div class="seat '+(p.id===v.current?"current":"")+'"><div class="row"><span class="name">'+esc(p.name)+(p.id===v.me.id?" (나)":"")+'</span>'+(p.id===v.current?'<span class="badge">차례</span>':'')+'</div><small>손패 '+p.handCount+' · 지갑 '+p.wallet.length+'</small><div class="wallet">'+p.wallet.map(walletFace).join("")+'</div></div>').join("")+'</div></section>';}
+function results(){return '<section class="panel"><h2>최종 순위</h2><div class="result">'+v.score.ranked.map(p=>'<div class="seat"><div class="row"><span class="rank">'+p.rank+'위 · '+esc(p.name)+'</span><strong class="'+tone(p.points)+'">'+signed(p.points)+'점</strong></div><small>종목 '+p.kinds+'종 · 손패 숫자 합 '+p.handSum+'</small><div class="wallet">'+p.wallet.map(c=>'<div class="wallet-item"><div class="stock-face wallet-face">'+stockFace(c.stock)+'</div><strong class="'+tone(c.price)+'">'+signed(c.price)+'점</strong></div>').join("")+'</div></div>').join("")+'</div><button id="new" class="primary full">처음으로</button></section>';}
 function render(){
  if(v.phase==="LOBBY"){lobby();return;}
  const mine=v.current===v.me.id&&v.phase!=="END";
@@ -116,3 +132,4 @@ function renderActions(mine){
 function updateTimer(){const el=$("#timer");if(el&&v&&["PLAY","TIDY"].includes(v.phase))el.textContent=solo?"":Math.max(0,Math.ceil((v.deadline-Date.now())/1000))+"초";}
 setInterval(updateTimer,500);
 if(!profile)location.replace("/?next="+encodeURIComponent(location.pathname+location.search));else if(code)connect(code,false);else home();
+
