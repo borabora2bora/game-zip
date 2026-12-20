@@ -10,8 +10,8 @@ const stockLines=[["불개미","증권"],["존버","식품"],["떡상","테크"]
 const names={list:"상장",wallet:"지갑 등록",fund:"주가 조작",peek:"돋보기",auditWallet:"감사 (지갑)",auditMarket:"감사 (시장)",average:"물타기",halt:"거래정지",discard:"정비 카드 버리기",tidy:"카드 정비",fallback:"카드 버리기",pass:"패스"};
 let code=(new URLSearchParams(location.search).get("room")||"").toUpperCase();
 if(!isRoomCode(code,false))code="";
-let capacity=3,solo=false,state=null,v=null,socket=null,token,creating=false,stopped=true,attempt=0,collisions=0,retryTimer,botTimer,selected=[],lastVersion=-1,pending=false,fundChoice=null,fundHidden=false;
-const resetFund=()=>{fundChoice=null;fundHidden=false;};
+let capacity=3,solo=false,state=null,v=null,socket=null,token,creating=false,stopped=true,attempt=0,collisions=0,retryTimer,botTimer,selected=[],lastVersion=-1,pending=false,fundChoice=null,fundHidden=false,actionType=null,actionTarget=null;
+const resetFund=()=>{fundChoice=null;fundHidden=false;actionType=null;actionTarget=null;};
 const freshToken=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");
 $("#rules").onclick=()=>$("#guide").showModal();
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
@@ -98,14 +98,17 @@ function card(c){
  if(c.kind==="halt"){cl="special halt-card";label="거래정지";inside='<span class="halt-symbol" aria-hidden="true">Ⅱ</span><strong>거래정지</strong><small>자금 · 감사 금지</small>';}
  return '<button class="card '+cl+(sel?" selected":"")+(!discardable?" not-discardable":"")+'" data-card="'+esc(c.id)+'" aria-label="'+esc(label)+'" aria-pressed="'+sel+'" '+(!active?"disabled":"")+'>'+inside+'</button>';
 }
-function fund(c,side,i){
+function actionAttrs(id,moves){return ' type="button" data-action-target="'+esc(id)+'" aria-pressed="'+(actionTarget===id)+'" '+(pending||!moves.some(m=>m.target===id)?'disabled':'');}
+function fund(c,side,i,picker=null){
  const up=side==="up",symbol=up?"▲ +":"▼ −",hidden=c.hidden&&c.value===undefined,known=hidden&&c.known!==undefined;
  const value=hidden?(known?'? <span class="private-value">'+c.known+'</span>':'?'):c.value;
- return '<div class="fund-tab '+side+(hidden?" concealed":"")+'" title="'+(hidden?(known?"비공개 자금 · 나만 확인":"비공개 자금"):"공개 자금")+'"><span class="fund-tab-index">'+(i+1)+'</span><b>'+symbol+value+'</b>'+(hidden?'<span class="hidden-mark" aria-label="비공개">▧</span>':'')+'</div>';
+ const pick=picker?.action==="peek"&&c.hidden,tag=pick?"button":"div";
+ return '<'+tag+' class="fund-tab '+side+(hidden?" concealed":"")+(pick?" action-fund-target":"")+'"'+(pick?actionAttrs(c.id,picker.moves)+' aria-label="'+esc((side==="up"?"상승":"하락")+" 비공개 자금 "+(i+1)+"번")+'"':"")+' title="'+(hidden?(known?"비공개 자금 · 나만 확인":"비공개 자금"):"공개 자금")+'"><span class="fund-tab-index">'+(i+1)+'</span><b>'+symbol+value+'</b>'+(hidden?'<span class="hidden-mark" aria-label="비공개">▧</span>':'')+'</'+tag+'>';
 }
 function listing(l,n,picker=null){
- const choose=side=>{if(!picker||picker.average&&side==="down")return "";const allowed=picker.moves.some(m=>m.target===l.id&&m.side===side&&(picker.average||!!m.hidden===fundHidden));const active=fundChoice?.target===l.id&&fundChoice?.side===side;return '<button type="button" class="fund-direction '+side+(active?" chosen":"")+'" data-fund-target="'+esc(l.id)+'" data-fund-side="'+side+'" aria-pressed="'+active+'" '+(!allowed||pending?"disabled":"")+'>'+(side==="up"?(picker.average?"▲ 물타기":"▲ 상승"):"▼ 하락")+'</button>';};
- return '<div class="listing"><div class="listing-label"><span>상장 카드 '+(n+1)+'</span><strong class="'+tone(l.price)+'">'+signed(l.price)+'</strong></div><div class="card-stack">'+choose("up")+'<div class="fund-pile rise-pile">'+l.up.map((c,i)=>fund(c,"up",i)).join("")+'</div><div class="stock-face market-face'+(l.halted?' is-halted':'')+'">'+stockFace(l.stock)+(l.halted?'<span class="halt-badge">거래정지</span>':'')+'</div><div class="fund-pile fall-pile">'+l.down.map((c,i)=>fund(c,"down",i)).join("")+'</div>'+choose("down")+'</div></div>';
+ const choose=side=>{if(!picker||picker.action||picker.average&&side==="down")return "";const allowed=picker.moves.some(m=>m.target===l.id&&m.side===side&&(picker.average||!!m.hidden===fundHidden));const active=fundChoice?.target===l.id&&fundChoice?.side===side;return '<button type="button" class="fund-direction '+side+(active?" chosen":"")+'" data-fund-target="'+esc(l.id)+'" data-fund-side="'+side+'" aria-pressed="'+active+'" '+(!allowed||pending?"disabled":"")+'>'+(side==="up"?(picker.average?"▲ 물타기":"▲ 상승"):"▼ 하락")+'</button>';};
+ const pick=picker?.action==="auditMarket"||picker?.action==="halt",tag=pick?"button":"div";
+ return '<div class="listing"><div class="listing-label"><span>상장 카드 '+(n+1)+'</span><strong class="'+tone(l.price)+'">'+signed(l.price)+'</strong></div><div class="card-stack">'+choose("up")+'<div class="fund-pile rise-pile">'+l.up.map((c,i)=>fund(c,"up",i,picker)).join("")+'</div><'+tag+' class="stock-face market-face'+(l.halted?' is-halted':'')+(pick?' action-stock-target':'')+'"'+(pick?actionAttrs(l.id,picker.moves)+' aria-label="'+esc(listingName(l.id))+'"':'')+'>'+stockFace(l.stock)+(l.halted?'<span class="halt-badge">거래정지</span>':'')+'</'+tag+'><div class="fund-pile fall-pile">'+l.down.map((c,i)=>fund(c,"down",i,picker)).join("")+'</div>'+choose("down")+'</div></div>';
 }
 function marketContent(picker=null){
  return '<div class="market">'+STOCKS.map((name,i)=>{const ls=v.market.filter(l=>l.stock===i),count=ls.length,upSlots=Math.max(0,...ls.map(l=>l.up.length));if(picker&&!count)return "";return '<div class="stock-group" data-listings="'+count+'" style="--listing-count:'+Math.max(1,count)+';--up-slots:'+upSlots+'"><div class="stock-title"><strong>'+name+'</strong><span class="price '+tone(v.values[i])+'">총 '+signed(v.values[i])+'</span></div><small class="listed-count">'+count+'/3 상장</small>'+(count?'<div class="listing-list">'+ls.map((l,n)=>listing(l,n,picker)).join("")+'</div>':'<div class="empty-listing">미상장</div>')+'</div>';}).join("")+'</div>';
@@ -152,9 +155,35 @@ function renderActions(mine){
  const moves=v.moves.filter(sameCards).filter(m=>m.cards.length>0||m.type==="pass");
  const tidy=v.moves.find(m=>m.type==="tidy");
  if(selected.length&&selected.every(id=>v.me.hand.some(c=>c.id===id&&c.kind==="fund"))){renderFundPicker(moves,tidy);return;}
- const two=v.moves.some(m=>m.cards.length===2&&selected.every(id=>m.cards.includes(id)));
- $("#actions").innerHTML='<div class="actions">'+(v.phase==="TIDY"?'<p class="status">버릴 카드 2장을 선택하세요.</p>':'<small>'+(selected.length?selected.length+"장 선택"+(two&&selected.length===1?" · 두 번째 카드도 선택 가능":""):"손패를 탭해 행동을 선택하세요.")+'</small>')+(moves.length?'<label for="move">행동 선택</label><select id="move"><option value="">선택하세요</option>'+moves.map((m,i)=>'<option value="'+i+'">'+esc(names[m.type]+(targetLabel(m)!==names[m.type]?" · "+targetLabel(m):""))+'</option>').join("")+'</select><button id="confirm" class="primary" disabled>행동 확정</button>':selected.length?'<p class="action-error">선택한 카드로 가능한 행동이 없습니다.</p>':'')+(tidy?'<button id="tidy">카드 정비 · '+Math.min(2,v.deckCount)+'장 뽑기</button>':'')+'</div>';
- if($("#move")){$("#move").onchange=()=>$("#confirm").disabled=$("#move").value==="";$("#confirm").onclick=()=>{const m=moves[Number($("#move").value)];if(m){$("#confirm").disabled=true;send("move",{move:m});}};}
+ renderActionPicker(moves,tidy);
+}
+function actionWallets(moves,register){
+ return '<div class="action-wallets">'+v.players.map(p=>{
+   const label=esc(p.name)+(p.id===v.me.id?" (나)":"");
+   if(register)return '<button class="action-wallet-player"'+actionAttrs(p.id,moves)+'><strong>'+label+'</strong><small>지갑 '+p.wallet.length+'장</small></button>';
+   if(!p.wallet.length)return "";
+   return '<div class="action-wallet-group"><strong>'+label+'</strong><div class="wallet">'+p.wallet.map((c,i)=>'<button class="action-wallet-card"'+actionAttrs(c.id,moves)+' aria-label="'+esc(p.name+" 지갑 "+(i+1)+"번")+'">'+walletFace(c,i)+'</button>').join("")+'</div></div>';
+ }).join("")+'</div>';
+}
+function renderActionPicker(moves,tidy){
+ const types=[...new Set(moves.map(m=>m.type))],two=v.moves.some(m=>m.cards.length===2&&selected.every(id=>m.cards.includes(id)));
+ if(!types.includes(actionType)){actionType=types.length===1?types[0]:null;actionTarget=null;}
+ const options=moves.filter(m=>m.type===actionType),direct=options.find(m=>m.target==null),chosen=direct||options.find(m=>m.target===actionTarget);
+ let targets="";
+ if(actionType==="wallet")targets='<h3>등록할 지갑 선택</h3>'+actionWallets(options,true);
+ if(actionType==="auditWallet"||actionType==="peek"){
+   const walletMoves=options.filter(m=>v.players.some(p=>p.wallet.some(c=>c.id===m.target)));
+   if(walletMoves.length)targets+='<h3>'+ (actionType==="peek"?"확인할 지갑 카드":"제거할 지갑 카드")+'</h3>'+actionWallets(walletMoves,false);
+   if(actionType==="peek"&&options.some(m=>!walletMoves.includes(m)))targets+='<h3>확인할 비공개 자금</h3>'+marketContent({action:actionType,moves:options});
+ }
+ if(actionType==="auditMarket"||actionType==="halt")targets='<h3>'+ (actionType==="halt"?"거래정지할 상장 카드":"제거할 상장 카드")+'</h3>'+marketContent({action:actionType,moves:options});
+ const summary=chosen?names[chosen.type]+(targetLabel(chosen)!==names[chosen.type]?" · "+targetLabel(chosen):""):actionType?"카드를 선택하세요.":"행동을 선택하세요.";
+ $("#actions").innerHTML='<div class="actions action-picker"><small>'+(selected.length?selected.length+"장 선택"+(two&&selected.length===1?" · 두 번째 카드도 선택 가능":""):"손패를 탭해 행동을 선택하세요.")+'</small>'+
+ (types.length?'<div class="action-types" role="group" aria-label="행동 선택">'+types.map(type=>'<button type="button" data-action-type="'+type+'" aria-pressed="'+(actionType===type)+'" '+(pending?"disabled":"")+'>'+esc(names[type])+'</button>').join("")+'</div>'+targets+
+ '<div class="fund-submit"><p class="fund-selection" role="status">'+esc(summary)+'</p><button type="button" id="confirm-action" class="primary" '+(!chosen||pending?"disabled":"")+'>'+(chosen?esc(names[chosen.type])+" 확정":"행동 확정")+'</button></div>':selected.length?'<p class="action-error">선택한 카드로 가능한 행동이 없습니다.</p>':'')+(tidy?'<button id="tidy">카드 정비 · '+Math.min(2,v.deckCount)+'장 뽑기</button>':'')+'</div>';
+ document.querySelectorAll("[data-action-type]").forEach(b=>b.onclick=()=>{if(pending||!types.includes(b.dataset.actionType))return;actionType=b.dataset.actionType;actionTarget=null;renderActionPicker(moves,tidy);});
+ document.querySelectorAll("[data-action-target]").forEach(b=>b.onclick=()=>{if(pending||!options.some(m=>m.target===b.dataset.actionTarget))return;actionTarget=b.dataset.actionTarget;renderActionPicker(moves,tidy);});
+ if($("#confirm-action"))$("#confirm-action").onclick=()=>{if(!chosen||pending)return;send("move",{move:chosen});if(!solo)renderActionPicker(moves,tidy);};
  if($("#tidy"))$("#tidy").onclick=()=>send("move",{move:tidy});
 }
 function renderFundPicker(moves,tidy){
